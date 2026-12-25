@@ -1,0 +1,212 @@
+name: Container Image
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Existing branch, tag or commit to build"
+        required: false
+        default: "main"
+        type: string
+      image_tag:
+        description: "Optional explicit GHCR tag, for example v0.5.3-hw"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+  packages: write
+  id-token: write
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+    with:
+      test_ref: ${{ github.event_name == 'workflow_dispatch' && inputs.ref || github.ref }}
+  build:
+    needs: ci
+    environment: ${{ github.ref_type == 'tag' && 'shelly-release-approval' || 'ci-image-build' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate manual inputs
+        if: github.event_name == 'workflow_dispatch'
+        shell: bash
+        env:
+          BUILD_REF: ${{ inputs.ref }}
+          IMAGE_TAG: ${{ inputs.image_tag }}
+        run: |
+          set -euo pipefail
+          [[ "$BUILD_REF" =~ ^[A-Za-z0-9._/@{}^~+-]+$ ]] || {
+            echo "ERROR: invalid ref" >&2
+            exit 2
+          }
+          if [[ -n "$IMAGE_TAG" ]]; then
+            [[ "$IMAGE_TAG" =~ ^manual-[a-zA-Z0-9][a-zA-Z0-9._-]*$ ]] || {
+              echo "ERROR: manual builds may only publish manual-* tags" >&2
+              exit 3
+            }
+          fi
+      - name: Check out CI-tested immutable commit
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ needs.ci.outputs.tested_commit }}
+          fetch-depth: 0
+      - name: Validate signed image release policy
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          SOURCE_REF: ${{ github.ref }}
+          BUILD_REF: ${{ inputs.ref }}
+          IMAGE_TAG: ${{ inputs.image_tag }}
+        run: |
+          set -euo pipefail
+          python3 scripts/image_release_policy.py \
+            --event "$EVENT_NAME" \
+            --ref "$SOURCE_REF" \
+            --build-ref "${BUILD_REF:-}" \
+            --image-tag "${IMAGE_TAG:-}"
+
+      - name: Verify protected GitHub release controls
+        if: github.ref_type == 'tag'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_RULESET_READ_TOKEN }}
+        run: |
+          set -euo pipefail
+          : "${GH_TOKEN:?RELEASE_RULESET_READ_TOKEN required}"
+          umask 077
+          scratch="$(mktemp -d)"
+          trap 'rm -rf -- "$scratch"' EXIT
+          gh api "repos/$GITHUB_REPOSITORY/rulesets?includes_parents=true" --jq ".[].id" | while read -r id; do
+            gh api "repos/$GITHUB_REPOSITORY/rulesets/$id"
+          done | jq -s . > "$scratch/rulesets.json"
+          gh api "repos/$GITHUB_REPOSITORY/environments" > "$scratch/environments.json"
+          gh api "repos/$GITHUB_REPOSITORY" > "$scratch/repo.json"
+          python3 scripts/qa-release-tag-protection.py --qa-only\
+            --version "$(cat VERSION)"\
+            --commit "$(git rev-parse HEAD)"\
+            --repo-json "$scratch/repo.json"\
+            --rulesets-json "$scratch/rulesets.json"\
+            --environments-json "$scratch/environments.json"\
+            --workflows-dir "$GITHUB_WORKSPACE/.github/workflows" --jsonl
+
+      - name: Resolve checked-out source
+        id: source
+        shell: bash
+        env:
+          IMAGE_TAG: ${{ inputs.image_tag }}
+          TESTED_SHA: ${{ needs.ci.outputs.tested_commit }}
+        run: |
+          set -euo pipefail
+          sha="$(git rev-parse HEAD)"
+          [[ "$sha" =~ ^[0-9a-f]{40}$ && "$sha" == "$TESTED_SHA" ]] || {
+            echo "ERROR: image source differs from CI-tested commit" >&2
+            exit 5
+          }
+          short_sha="$(git rev-parse --short=7 HEAD)"
+          if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]]; then
+            version="${IMAGE_TAG:-manual-${short_sha}}"
+          else
+            version="${GITHUB_REF_NAME}"
+          fi
+          echo "sha=${sha}" >> "$GITHUB_OUTPUT"
+          echo "short_sha=${short_sha}" >> "$GITHUB_OUTPUT"
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+      - name: Log in to GHCR
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Metadata
+        id: meta
+        uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051 # v5
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=ref,event=branch,enable=${{ github.event_name != 'workflow_dispatch' }}
+            type=ref,event=tag,enable=${{ github.event_name != 'workflow_dispatch' }}
+            type=sha,enable=${{ github.event_name != 'workflow_dispatch' }}
+            type=raw,value=${{ inputs.image_tag }},enable=${{ github.event_name == 'workflow_dispatch' && inputs.image_tag != '' }}
+            type=raw,value=manual-${{ steps.source.outputs.short_sha }},enable=${{ github.event_name == 'workflow_dispatch' && inputs.image_tag == '' }}
+          labels: |
+            org.opencontainers.image.revision=${{ steps.source.outputs.sha }}
+            org.opencontainers.image.version=${{ steps.source.outputs.version }}
+          annotations: |
+            org.opencontainers.image.revision=${{ steps.source.outputs.sha }}
+            org.opencontainers.image.version=${{ steps.source.outputs.version }}
+      - name: Install Cosign for release signing
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
+      - name: Build and push
+        id: build
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          annotations: ${{ steps.meta.outputs.annotations }}
+          sbom: true
+          provenance: mode=max
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Sign versioned image by digest
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        env:
+          IMAGE_REPOSITORY: ${{ github.repository }}
+          IMAGE_DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          set -euo pipefail
+          [[ "$IMAGE_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || {
+            echo "ERROR: build did not return a valid image digest" >&2
+            exit 4
+          }
+          image_name="ghcr.io/${IMAGE_REPOSITORY,,}"
+          cosign sign --yes "${image_name}@${IMAGE_DIGEST}"
+
+      - name: Verify published release signature anonymously
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        env:
+          IMAGE_REPOSITORY: ${{ github.repository }}
+          IMAGE_DIGEST: ${{ steps.build.outputs.digest }}
+          IMAGE_COMMIT: ${{ steps.source.outputs.sha }}
+        run: |
+          set -euo pipefail
+          [[ "$IMAGE_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || exit 4
+          [[ "$IMAGE_COMMIT" =~ ^[0-9a-f]{40}$ ]] || exit 5
+          [[ "$GITHUB_REF" == refs/tags/v* ]] || exit 6
+          image_name="ghcr.io/${IMAGE_REPOSITORY,,}"
+          identity="https://github.com/$GITHUB_REPOSITORY/.github/workflows/image.yml@$GITHUB_REF"
+          anonymous_config="$(mktemp -d)"
+          trap 'rm -rf -- "$anonymous_config"' EXIT
+          cosign version | grep -Eq '^GitVersion:[[:space:]]+v3\.'
+          for attempt in 1 2 3; do
+            if DOCKER_CONFIG="$anonymous_config" cosign verify \
+              --certificate-identity "$identity" \
+              --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
+              --certificate-github-workflow-sha "$IMAGE_COMMIT" \
+              --certificate-github-workflow-ref "$GITHUB_REF" \
+              --certificate-github-workflow-repository "$GITHUB_REPOSITORY" \
+              "${image_name}@${IMAGE_DIGEST}" >"$anonymous_config/verify.out" 2>"$anonymous_config/verify.err"; then
+              break
+            fi
+            if (( attempt == 3 )); then
+              echo "ERROR: public OCI signature not verifiable" >&2
+              sed -n "1,10p" "$anonymous_config/verify.err" >&2
+              exit 1
+            fi
+            sleep $((attempt * 5))
+          done
+          echo "PUBLIC ANONYMOUS OCI COSIGN VERIFICATION: PASS"

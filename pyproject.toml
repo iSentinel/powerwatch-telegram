@@ -1,0 +1,11 @@
+# Shared tool settings. scripts/quality.sh runs Ruff with this file,
+# so local checks and CI always use the same rules.
+
+[tool.ruff]
+# PEP 8 line length.
+line-length = 79
+
+[tool.ruff.lint]
+# E/F: pycodestyle and pyflakes errors, I: import order,
+# UP: modern Python syntax, SIM: simpler code.
+select = ["E", "F", "I", "UP", "SIM"]

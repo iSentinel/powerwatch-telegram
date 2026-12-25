@@ -1,0 +1,24 @@
+.env
+secrets/
+data/
+backups/
+__pycache__/
+*.py[cod]
+*.sqlite
+*.sqlite3
+*.tar.gz
+*.sha256
+.pytest_cache/
+.ruff_cache/
+build/
+dist/
+*.egg-info/
+dist-publish/
+validation/
+ROADMAP.md.pre-*
+
+# Local GitHub synchronization checkpoint
+.github-main-sha
+
+# Release file manifest; scripts/release.sh writes it into each archive
+/FILES.SHA256
