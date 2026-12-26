@@ -88,6 +88,9 @@ class ForwardCutoverTests(unittest.TestCase):
 
     # The channel of the saved status photo.
     status_channel: str | None = "-101"
+    # What systemd reports about additions to the supervised service.
+    dropins = ""
+    stale_systemd = "no"
 
     def setUp(self) -> None:
         """Provide only fixture paths and fake service lifecycle commands."""
@@ -257,7 +260,9 @@ class ForwardCutoverTests(unittest.TestCase):
                 return str(self.paths.unit.with_name(unit))
             return str(self.paths.unit)
         if prop == "DropInPaths":
-            return ""
+            return self.dropins if unit == CUTOVER.SUPERVISOR else ""
+        if prop == "NeedDaemonReload":
+            return self.stale_systemd
         if prop == "UnitFileState":
             if unit == CUTOVER.RELEASE_CHECK_TIMER:
                 return "enabled" if self.check_timer_enabled else "disabled"
@@ -748,6 +753,65 @@ class ForwardCutoverTests(unittest.TestCase):
         self.assertFalse(self.paths.marker.exists())
         self.assertFalse(CUTOVER.fence_pending(self.paths, self.work))
         self.assert_history([222])
+
+    def install_boot_guard(self) -> tuple[Path, Path]:
+        """Install both files of the start guard from the release."""
+        deploy = SCRIPT.parents[1] / "deploy"
+        folder = self.paths.unit.with_name(f"{CUTOVER.SUPERVISOR}.d")
+        folder.mkdir()
+        guard = folder / CUTOVER.BOOT_GUARD_NAME
+        shutil.copyfile(deploy / guard.name, guard)
+        program = folder / "shelly-voltage-boot-guard.py"
+        shutil.copyfile(deploy / program.name, program)
+        patch.object(CUTOVER, "BOOT_GUARD_PROGRAM", program).start()
+        self.dropins = str(guard)
+        return guard, program
+
+    def assert_guard_refused(self) -> None:
+        """Expect a refusal while the bot is still running."""
+        with self.assertRaisesRegex(ValueError, "startup owner"):
+            CUTOVER.activate(self.paths, self.work, NEW, PHOTO, True)
+        self.assertEqual(self.runtime[1], "running")
+        self.assertEqual(
+            CUTOVER.read_pair(self.paths)["digest"], OLD["digest"]
+        )
+
+    def test_supervised_upgrade_accepts_the_known_boot_guard(self):
+        """Update a computer that has the start guard, and keep the guard."""
+        self.existing_supervisor()
+        guard, program = self.install_boot_guard()
+        before = guard.read_bytes(), program.read_bytes()
+        CUTOVER.activate(self.paths, self.work, NEW, PHOTO, True)
+        self.assertEqual(self.journal()["phase"], "verified")
+        self.assertEqual((guard.read_bytes(), program.read_bytes()), before)
+        self.assert_history([222])
+
+    def test_supervised_upgrade_refuses_a_changed_boot_guard(self):
+        """Refuse the update when either file of the guard was edited."""
+        self.existing_supervisor()
+        for file in self.install_boot_guard():
+            with self.subTest(file=file.name):
+                original = file.read_bytes()
+                file.write_bytes(original + b"# changed\n")
+                self.assert_guard_refused()
+                file.write_bytes(original)
+
+    def test_supervised_upgrade_refuses_other_service_additions(self):
+        """Refuse an unknown file, also when it is next to the guard."""
+        self.existing_supervisor()
+        guard, _ = self.install_boot_guard()
+        other = guard.with_name("other.conf")
+        for dropins in (str(other), f"{guard} {other}"):
+            with self.subTest(dropins=dropins):
+                self.dropins = dropins
+                self.assert_guard_refused()
+
+    def test_supervised_upgrade_refuses_a_guard_not_loaded_by_systemd(self):
+        """Refuse when systemd still uses an earlier version of the guard."""
+        self.existing_supervisor()
+        self.install_boot_guard()
+        self.stale_systemd = "yes"
+        self.assert_guard_refused()
 
     def test_supervised_preboot_interruption_restores_the_previous_unit(self):
         """Recover the previous supervisor after a source and pin switch."""

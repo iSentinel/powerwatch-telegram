@@ -1,3 +1,10 @@
+## Unreleased
+
+- `signed-forward-cutover.py` now updates a bot that has the optional start
+  guard `10-update-guard.conf`. Until now it refused every addition to the
+  service. A changed guard and any other addition are still refused. See
+  `docs/UPDATES.md`.
+
 ## 0.5.36-hw - safer update and return to the previous version
 
 - The project has a new name, `powerwatch-telegram`. Release archives and

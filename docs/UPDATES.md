@@ -528,6 +528,22 @@ monitor. A finalized voltage recovery must agree with fresh normal
 detectors and at least 15 minutes of settled voltage. Unresolved Telegram
 publication and rotation records remain independent blockers.
 
+The updater refuses a `shelly-voltage-supervised.service` that has extra
+settings in `shelly-voltage-supervised.service.d`. One file is allowed:
+`deploy/10-update-guard.conf`. With it systemd does not start the bot
+while an update is not finished. The guard is optional. To install it:
+
+```sh
+sudo install -D -m 0644 deploy/shelly-voltage-boot-guard.py \
+  /usr/local/libexec/shelly-voltage-boot-guard.py
+sudo install -D -m 0644 deploy/10-update-guard.conf \
+  /etc/systemd/system/shelly-voltage-supervised.service.d/10-update-guard.conf
+sudo systemctl daemon-reload
+```
+
+Do not edit the two installed files: the updater compares them with the
+known checksums and refuses a changed copy.
+
 Two more conditions are checked before the bot is stopped:
 
 - The current status photo must be in the channel that is set as

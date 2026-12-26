@@ -67,6 +67,17 @@ GUARDED_START = (
 FENCE_TARGET = "/run/svt-fence"
 SUPERVISOR_OVERLAY = "deploy/compose.supervised-candidate.yml"
 SUPERVISOR_TEMPLATE = "deploy/shelly-voltage-supervised.candidate.unit"
+# An optional guard that keeps the bot stopped while an update is not
+# finished. The files are in deploy/, see docs/UPDATES.md. The updater
+# compares the installed copies with these SHA-256 checksums.
+BOOT_GUARD_NAME = "10-update-guard.conf"
+BOOT_GUARD_SHA256 = (
+    "87a17929c5f519e0cdbb8d76ace6dca9675eaf0025b6160bac11752e800ef612"
+)
+BOOT_GUARD_PROGRAM = Path("/usr/local/libexec/shelly-voltage-boot-guard.py")
+BOOT_GUARD_PROGRAM_SHA256 = (
+    "3bd8bda64384ef4842ffbe0e50b34ea8df6f57da054a8034cbc9da090500ba6f"
+)
 ROLLBACK_SUPERVISOR_FILES = frozenset(
     (
         SUPERVISOR_OVERLAY,
@@ -1301,6 +1312,26 @@ def install_supervisor(
     verify_supervisor_units(paths, work)
 
 
+def known_boot_guard(paths: Layout, dropins: str) -> bool:
+    """Return whether the only addition to the service is the known guard."""
+    guard = paths.supervisor_unit.with_name(f"{SUPERVISOR}.d")
+    guard /= BOOT_GUARD_NAME
+    if dropins != str(guard):
+        return False
+    for file, expected in (
+        (guard, BOOT_GUARD_SHA256),
+        (BOOT_GUARD_PROGRAM, BOOT_GUARD_PROGRAM_SHA256),
+    ):
+        safe_path(file)
+        if hashlib.sha256(file.read_bytes()).hexdigest() != expected:
+            return False
+    # systemd must already use the files that were just compared.
+    reload_needed = run(
+        "systemctl", "show", "-p", "NeedDaemonReload", "--value", SUPERVISOR
+    )
+    return reload_needed == "no"
+
+
 def verify_supervisor_units(paths: Layout, work: Path) -> None:
     """Confirm exact owner recipe and that legacy startup is disabled."""
     safe_path(paths.supervisor_unit)
@@ -1322,7 +1353,10 @@ def verify_supervisor_units(paths: Layout, work: Path) -> None:
             "systemctl", "show", "-p", "DropInPaths", "--value", name
         )
         desired = paths.supervisor_unit if name == SUPERVISOR else paths.unit
-        if policy != expected or fragment != str(desired) or dropins:
+        unknown = dropins and not (
+            name == SUPERVISOR and known_boot_guard(paths, dropins)
+        )
+        if policy != expected or fragment != str(desired) or unknown:
             raise ValueError(
                 "the installed startup owner could not be verified"
             )
