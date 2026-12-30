@@ -50,7 +50,7 @@ See [usage and compatibility / справка](docs/TELEGRAM_MENU.md).
 
 ## Статус проекта
 
-- Текущий релиз: **`0.5.36-hw`** ([заметки к релизу](docs/release-notes-0.5.36-hw.md), [CHANGELOG](CHANGELOG.md)). Подписанные артефакты проверяйте в [GitHub Releases](https://github.com/iSentinel/powerwatch-telegram/releases).
+- Текущий релиз: **`0.5.37-hw`** ([заметки к релизу](docs/release-notes-0.5.37-hw.md), [CHANGELOG](CHANGELOG.md)). Подписанные артефакты проверяйте в [GitHub Releases](https://github.com/iSentinel/powerwatch-telegram/releases).
 - Аппаратно подтверждённый live checkpoint: **`0.5.6-hw`**. Это последняя версия, у которой реальные отключения и восстановления приняты на физическом Shelly Pro EM-50 (файл `LIVE_VERSION`). Более новый релиз может уже работать в production, пока не станет новым checkpoint.
 - Mini App планируется после появления HTTPS.
 - Поддержка Shelly Pro 3EM / Pro 3EM-3CT63 реализована и проверена программно; физическая трёхфазная проверка будет выполнена после установки устройства.
@@ -299,7 +299,7 @@ JSON-отчёты recovery verification и promotion не выводят deploym
 ## Docker image
 
 ```bash
-docker pull ghcr.io/isentinel/powerwatch-telegram:v0.5.36-hw
+docker pull ghcr.io/isentinel/powerwatch-telegram:v0.5.37-hw
 ```
 
 Образ выпускается для `linux/amd64` и `linux/arm64` с SBOM и provenance metadata. Versioned GHCR-образы подписываются keyless-подписью Sigstore Cosign.

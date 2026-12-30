@@ -48,7 +48,7 @@ The project is intentionally **monitor-only**: it does not switch relays, change
 
 ## Status
 
-- Current release: **0.5.36-hw** ([release notes](docs/release-notes-0.5.36-hw.md), [CHANGELOG](CHANGELOG.md)). Verify the signed assets at [GitHub Releases](https://github.com/iSentinel/powerwatch-telegram/releases).
+- Current release: **0.5.37-hw** ([release notes](docs/release-notes-0.5.37-hw.md), [CHANGELOG](CHANGELOG.md)). Verify the signed assets at [GitHub Releases](https://github.com/iSentinel/powerwatch-telegram/releases).
 - Hardware-accepted live checkpoint: **0.5.6-hw**. This is the last version whose real outage and recovery transitions were accepted on the physical Shelly Pro EM-50. It is stored in `LIVE_VERSION`. A newer release may already run in production before it becomes the new checkpoint.
 - A Telegram Mini App is planned as an optional settings frontend after a public HTTPS endpoint is available; the compact inline menu remains the no-extra-infrastructure fallback.
 - Shelly Pro 3EM / Pro 3EM-3CT63 support is implemented and software-tested; physical three-phase validation follows after device installation.
@@ -192,7 +192,7 @@ validated production release before use.
 ## Container image
 
 ```bash
-docker pull ghcr.io/isentinel/powerwatch-telegram:v0.5.36-hw
+docker pull ghcr.io/isentinel/powerwatch-telegram:v0.5.37-hw
 ```
 
 Published for `linux/amd64` and `linux/arm64` with SBOM/provenance metadata.
