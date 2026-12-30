@@ -8,6 +8,7 @@ The pages only show the state of the bot, they never change it.
 from __future__ import annotations
 
 import json
+import math
 import sqlite3
 import threading
 import time
@@ -71,8 +72,9 @@ def phase_metrics(monitor: Monitor, phase: str) -> list[str]:
     snap = phase_service_snapshot(monitor, phase)
     voltage = live_metric_value(snap, "voltage")
     frequency = live_metric_value(snap, "frequency")
-    last = snap["last_success"]
-    age = -1 if last is None else max(0.0, time.time() - float(last))
+    age = snap["sample_age_seconds"]
+    if age is None:
+        age = -1
     connectivity = snap["connectivity"]
     state_labels = f'phase="{phase}",state="{connectivity}"'
     return [
@@ -179,8 +181,9 @@ def metrics_text(monitor: Monitor) -> str:
     """Render legacy-compatible and three-phase Prometheus metrics."""
     snap = phase_service_snapshot(monitor, "L1")
     now = time.time()
-    last = snap["last_success"]
-    age = -1 if last is None else max(0.0, now - float(last))
+    age = snap["sample_age_seconds"]
+    if age is None:
+        age = -1
     voltage = live_metric_value(snap, "voltage")
     frequency = live_metric_value(snap, "frequency")
     outage_stats = monitor.storage.outage_stats(now, "L1")
@@ -212,13 +215,21 @@ def metrics_text(monitor: Monitor) -> str:
     return "\n".join(lines) + "\n"
 
 
+def sample_age(last: float | None, now: float) -> float | None:
+    """Treat a timestamp ahead of the local clock as unknown after rollback."""
+    if last is None:
+        return None
+    age = now - float(last)
+    return age if math.isfinite(age) and age >= 0 else None
+
+
 def add_live_measurement_fields(
     payload: dict[str, object], stale_after: float
 ) -> None:
     """Expose current readings without changing last-known history fields."""
 
     sample_at = payload["last_success"]
-    age = None if sample_at is None else max(0.0, time.time() - sample_at)
+    age = sample_age(sample_at, time.time())
     fresh = (
         payload["connectivity"] in {"online", "recovering"}
         and age is not None
@@ -389,7 +400,7 @@ def phase_readiness(
             "connectivity": "offline",
         }
         if last is not None:
-            payload["age"] = max(0.0, now - float(last))
+            payload["age"] = sample_age(last, now)
         return 503, payload
     if last is None:
         return 503, {
@@ -400,8 +411,8 @@ def phase_readiness(
     pending = pending_readiness(monitor, snap)
     if pending is not None:
         return pending
-    age = max(0.0, now - float(last))
-    if age > monitor.cfg.stale_after:
+    age = sample_age(last, now)
+    if age is None or age > monitor.cfg.stale_after:
         return 503, {
             "ready": False,
             "reason": "sample is stale",
@@ -418,7 +429,6 @@ def phase_readiness(
 def readiness(monitor: Monitor) -> tuple[int, dict]:
     """Require fresh, confirmed data from every active voltage phase."""
 
-    now = time.time()
     phases = monitor.active_phases()
     states = monitor.phase_states.copy()
     results = {}
@@ -429,7 +439,7 @@ def readiness(monitor: Monitor) -> tuple[int, dict]:
             if state
             else {"connectivity": "starting", "last_success": None}
         )
-        results[phase] = phase_readiness(monitor, snap, now)
+        results[phase] = phase_readiness(monitor, snap, time.time())
     code, payload = results["L1"]
     if len(phases) == 1:
         return code, payload
