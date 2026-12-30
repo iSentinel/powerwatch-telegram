@@ -39,6 +39,10 @@ if SPEC is None or SPEC.loader is None:
 APP = importlib.util.module_from_spec(SPEC)
 sys.modules[SPEC.name] = APP
 SPEC.loader.exec_module(APP)
+# The bot asks Telegram "are you there?" before each new post. Tests must not
+# use the network, so here the answer is always yes. A test that needs another
+# answer replaces it for itself.
+telegram_client.Telegram.get_me = Mock(return_value={"id": 1})
 
 
 class ConfigTests(unittest.TestCase):

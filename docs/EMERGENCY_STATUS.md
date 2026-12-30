@@ -29,7 +29,11 @@ The post stays the same:
   public power-on notice (`TELEGRAM_POWER_NOTICE_CHANNEL`). The new post
   comes later.
 
-If Telegram refuses the picture card, the bot tries again a minute later.
+YASNO may leave the same notice unchanged for days. The mark stays on the
+card as long as each new YASNO answer still names the emergency for today.
+
+If Telegram refuses the picture card or does not answer, the bot tries again
+a minute later.
 
 ## Notices for one address
 
