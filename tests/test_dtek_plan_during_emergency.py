@@ -23,6 +23,7 @@ from test_yasno_widget_preview import settings
 import schedule_preview
 import yasno_handoff as HANDOFF
 from outage_data_ua import plan_days
+from outage_notice import planned_marks
 from telegram_card_png import render_card_png
 from telegram_channel_yasno import append_yasno_forecast
 from telegram_widget_data import forecast_state
@@ -31,6 +32,7 @@ from yasno_cache import (
     build_cache,
     fetch_to_cache,
     read_dtek_plan,
+    refresh_dtek_plan,
     stored_plan,
 )
 
@@ -147,6 +149,42 @@ class DtekPlanTests(unittest.TestCase):
         atomic_write(path, build_cache(data, self.now, plan))
         self.assertIsNone(read_dtek_plan(path, "12.1", self.now))
 
+    def test_old_plan_stays_visible_with_a_mark(self):
+        """A plan for today is not hidden when its source stops answering."""
+        self.save(self.now, self.now - timedelta(hours=3))
+        state = self.state()
+        self.assertEqual(state["b"], BARS)
+        self.assertEqual(state["n"], "emergency")
+        for style, drawing in (
+            ("v4", "telegram_card_png.label"),
+            ("v5", "telegram_card_v5.Painter.text"),
+        ):
+            with (
+                self.subTest(style=style),
+                patch.dict(os.environ, {"TELEGRAM_GRAPHIC_STYLE": style}),
+                patch(drawing) as draw,
+            ):
+                target = self.path.with_name(style + ".png")
+                report = render_card_png(state, target)
+                self.assertTrue(report["forecast_visible"])
+                drawn = str(draw.call_args_list).lower()
+                self.assertIn("застарі", drawn)
+        text = append_yasno_forecast("BASE", str(self.path), "12.1", "uk")
+        self.assertIn("Графік застарів, перевірено", text)
+        self.assertIn("05:30 - 13:00", text)
+
+    def test_old_plan_sends_no_outage_warning(self):
+        """Only a plan checked in the last two hours announces outages."""
+        monitor = APP.Monitor(config(telegram_language="uk"))
+        env = settings("")
+        env["YASNO_TRUSTED_CACHE_FILE"] = str(self.path)
+        for age, expected in ((1, BARS), (3, "")):
+            self.save(self.now, self.now - timedelta(hours=age))
+            with self.subTest(age=age), schedule_env(monitor, env):
+                marks, emergency = planned_marks(monitor.cfg, self.now)
+                self.assertEqual(marks, expected)
+                self.assertTrue(emergency)
+
     def test_notice_with_slots_needs_the_dtek_source(self):
         """YASNO never sends slots with a notice, so refuse such a mix."""
         day = self.now.date().isoformat()
@@ -200,6 +238,39 @@ class RefreshAndHandoffTests(unittest.TestCase):
                 self.assertEqual(self.run_once(source, *sites), code)
                 plan = read_dtek_plan(str(source), "12.1", datetime.now(KYIV))
                 self.assertEqual(plan is not None, sites[1] is dtek)
+
+    def refresh(self, path: Path, days: dict, checked: datetime) -> dict:
+        """Save an answer of the mirror and return the saved record."""
+        with (
+            patch(
+                "yasno_cache.fetch_kyiv_snapshot", return_value=({}, checked)
+            ),
+            patch("yasno_cache.plan_days", return_value=days),
+        ):
+            refresh_dtek_plan(str(path), "12.1")
+        return stored_plan(str(path))
+
+    def test_answer_without_today_keeps_the_known_hours(self):
+        """Hours that the source removed stay, with their old check time."""
+        first = datetime(2026, 12, 30, 9, tzinfo=KYIV)
+        today, yesterday = "2026-12-30", "2026-12-29"
+        with tempfile.TemporaryDirectory() as directory:
+            source, _, _ = fixture(directory, age_s=0)
+            self.refresh(source, {yesterday: BARS, today: BARS}, first)
+            # Two empty answers in a row must not make the hours look new.
+            for hours in (1, 3):
+                later = first + timedelta(hours=hours)
+                saved = self.refresh(source, {}, later)
+                self.assertEqual(saved["days"], {today: BARS})
+            path = str(source)
+            self.assertIsNone(read_dtek_plan(path, "12.1", later))
+            plan = read_dtek_plan(path, "12.1", later, max_age_s=86400)
+            self.assertEqual(plan.retrieved_at, first.timestamp())
+            fresh = "O" * 48
+            saved = self.refresh(source, {today: fresh}, later)
+            self.assertEqual(
+                (saved["days"], saved["kept"]), ({today: fresh}, {})
+            )
 
     def test_handoff_passes_plan_when_yasno_answer_is_old(self):
         """The bot receives the DTEK plan during a long YASNO failure."""

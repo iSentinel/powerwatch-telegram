@@ -10,7 +10,12 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from outage_data_ua import windows
-from telegram_widget_data import MIN_VISIBLE_VOLTAGE, valid_emergency_notice
+from telegram_widget_data import (
+    MIN_VISIBLE_VOLTAGE,
+    forecast_age_allowed,
+    forecast_is_old,
+    valid_emergency_notice,
+)
 from yasno_schedule import emergency_text
 
 KYIV = ZoneInfo("Europe/Kyiv")
@@ -145,10 +150,10 @@ def valid_forecast(data: dict, now: float) -> bool:
         expires, now, now + 30 * 3600
     ):
         return False
-    if not 0 <= now - updated <= 7200 or data.get("src") not in {
-        "community",
-        "yasno",
-    }:
+    source = data.get("src")
+    if source not in {"community", "yasno"}:
+        return False
+    if not forecast_age_allowed(now - updated, source):
         return False
     local_date = datetime.fromtimestamp(now, KYIV).date().isoformat()
     return data.get("d") == local_date
@@ -175,6 +180,8 @@ def forecast_lines(
     certain = windows(codes, "off")
     possible = windows(codes, "possible")
     lines = [*notice, f"📅 {words[6]} · {words[7]} {group}"]
+    if forecast_is_old(data, now):
+        lines.append(f"⚠️ {words[3]}")
     lines.extend(f"🪫 {words[8]} {a}–{b}" for a, b in certain[:6])
     lines.extend(f"⚠️ {words[9]} {a}–{b}" for a, b in possible[:6])
     if data.get("src") == "yasno":

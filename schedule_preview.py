@@ -16,7 +16,11 @@ from app_config import Config
 from message_text import format_time, phase_line
 from outage_data_ua import read_snapshot
 from telegram_i18n import tr
-from telegram_widget_data import slots_from_community, widget_public_data
+from telegram_widget_data import (
+    MAX_KEPT_FORECAST_AGE,
+    slots_from_community,
+    widget_public_data,
+)
 from telegram_widget_fallback import widget_fallback_text
 from yasno_cache import read_dtek_plan
 from yasno_cache import read_verified_cache as read_yasno_verified_cache
@@ -43,9 +47,13 @@ def same_day_emergency_history(
 
 
 def cached_dtek_plan_args(path: str, group: str, now: datetime) -> dict:
-    """Return DTEK slots for days when YASNO itself publishes none."""
+    """Return DTEK slots for days when YASNO itself publishes none.
 
-    plan = read_dtek_plan(path, group, now)
+    The slots may be old. Their check time goes with them, so that the
+    card can mark them.
+    """
+
+    plan = read_dtek_plan(path, group, now, max_age_s=MAX_KEPT_FORECAST_AGE)
     if plan is None:
         return {}
     return {

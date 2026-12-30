@@ -16,6 +16,10 @@ STATE_VERSION = 1
 MAX_SAMPLE_AGE = 60
 MIN_VISIBLE_VOLTAGE = 0.1  # A 0.0 V display is not a live supply reading.
 MAX_FORECAST_AGE = 2 * 3600
+# A DTEK plan older than MAX_FORECAST_AGE is still drawn, marked as old. A
+# plan is only used for its own date, and it is published at most one day
+# before that date, so it can never be older than two days.
+MAX_KEPT_FORECAST_AGE = 48 * 3600
 BARS = frozenset("OX?")
 
 
@@ -63,6 +67,19 @@ def health_state(
     return result
 
 
+def forecast_age_allowed(age: float, source: object) -> bool:
+    """Return whether a plan checked `age` seconds ago may be shown."""
+
+    kept = source == "community"
+    return 0 <= age <= (MAX_KEPT_FORECAST_AGE if kept else MAX_FORECAST_AGE)
+
+
+def forecast_is_old(state: dict, now: float) -> bool:
+    """Return whether the plan has to be marked as old."""
+
+    return now - state["u"] > MAX_FORECAST_AGE
+
+
 def forecast_metadata(
     day: str | None, updated: float | None, now: float, source: str
 ) -> dict:
@@ -75,7 +92,7 @@ def forecast_metadata(
     if day != expected:
         raise ValueError("forecast day differs from today")
     fresh = numeric(updated, 1, now + 2)
-    if fresh is None or not 0 <= now - fresh <= MAX_FORECAST_AGE:
+    if fresh is None or not forecast_age_allowed(now - fresh, source):
         raise ValueError("forecast is stale")
     next_day = date.fromisoformat(day) + timedelta(days=1)
     expires = datetime.combine(next_day, dt_time.min, KYIV).timestamp()

@@ -19,7 +19,11 @@ from telegram_card_png import (
     valid_forecast,
 )
 from telegram_schedule_periods import duration_label, schedule_periods
-from telegram_widget_data import numeric, valid_emergency_notice
+from telegram_widget_data import (
+    forecast_is_old,
+    numeric,
+    valid_emergency_notice,
+)
 
 SCALE = 2
 # Telegram shrinks the 960 px wide card about 2.5 times on a phone.
@@ -84,6 +88,7 @@ CARD_TEXT = {
         "emergency_detail": "Плановий графік не діє",
         "checked": "Лише прогноз YASNO · перевірено {time}",
         "checked_dtek": "Лише прогноз · перевірено {time}",
+        "checked_old": "Графік застарів · перевірено {time}",
         "emergency_plan": (
             "YASNO: аварійні відключення, графік може не діяти"
         ),
@@ -129,6 +134,7 @@ CARD_TEXT = {
         "emergency_detail": "Плановый график не действует",
         "checked": "Только прогноз YASNO · проверено {time}",
         "checked_dtek": "Только прогноз · проверено {time}",
+        "checked_old": "График устарел · проверено {time}",
         "emergency_plan": (
             "YASNO: аварийные отключения, график может не действовать"
         ),
@@ -174,6 +180,7 @@ CARD_TEXT = {
         "emergency_detail": "Planned schedule suspended",
         "checked": "YASNO forecast only · checked {time}",
         "checked_dtek": "Forecast only · checked {time}",
+        "checked_old": "Old schedule · checked {time}",
         "emergency_plan": (
             "YASNO: emergency shutdowns, schedule may not apply"
         ),
@@ -592,6 +599,21 @@ def group_pill(painter: Painter, group: str) -> None:
     painter.text(left + 17, 333, label, SMALL_TEXT, BLUE, "semibold")
 
 
+def forecast_note(painter: Painter, state: dict, now: float) -> None:
+    """Say when the plan was last checked and warn when that is long ago."""
+
+    checked = datetime.fromtimestamp(state["u"], KYIV)
+    if forecast_is_old(state, now):
+        stamp = checked.strftime("%d.%m %H:%M")
+        note = painter.labels["checked_old"].format(time=stamp)
+        painter.text(64, 753, note, SMALL_TEXT, AMBER, "semibold")
+        return
+    suffix = "_dtek" if state.get("src") == "community" else ""
+    stamp = checked.strftime("%H:%M")
+    note = painter.labels["checked" + suffix].format(time=stamp)
+    painter.text(64, 753, note, SMALL_TEXT, MUTED)
+
+
 def forecast_panel(
     painter: Painter, state: dict, bars: str, now: float
 ) -> None:
@@ -615,10 +637,7 @@ def forecast_panel(
         hourly_tile(painter, bars, hour, current, emergency)
     forecast_legend(painter)
     forecast_periods(painter, bars)
-    suffix = "_dtek" if state.get("src") == "community" else ""
-    checked = datetime.fromtimestamp(state["u"], KYIV).strftime("%H:%M")
-    note = painter.labels["checked" + suffix].format(time=checked)
-    painter.text(64, 753, note, SMALL_TEXT, MUTED)
+    forecast_note(painter, state, now)
     if emergency:
         emergency_banner(painter)
 

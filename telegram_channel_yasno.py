@@ -5,8 +5,11 @@ from __future__ import annotations
 from datetime import datetime, timezone
 
 from telegram_schedule_periods import format_schedule_rows
+from telegram_widget_data import MAX_KEPT_FORECAST_AGE
 from yasno_cache import read_dtek_plan, read_verified_cache
 from yasno_schedule import (
+    KYIV,
+    MAX_CAPTURE_AGE_S,
     YasnoEmergency,
     clock_for_slot,
     emergency_text,
@@ -21,6 +24,7 @@ MESSAGES = {
         "Не заплановано відключень",
         "Графік недоступний або застарів",
         "Прогноз, а не показання електроживлення",
+        "Графік застарів, перевірено",
     ),
     "ru": (
         "группа",
@@ -29,6 +33,7 @@ MESSAGES = {
         "Плановых отключений нет",
         "График недоступен или устарел",
         "Прогноз, а не измерение электроснабжения",
+        "График устарел, проверено",
     ),
     "en": (
         "group",
@@ -37,6 +42,7 @@ MESSAGES = {
         "No planned outages",
         "Schedule unavailable or expired",
         "Forecast, not measured mains power",
+        "Old schedule, checked",
     ),
 }
 
@@ -103,11 +109,14 @@ def provider_section(
         result = None
     if result is not None and not isinstance(result, YasnoEmergency):
         return forecast_section(result.group, result.bars, language)
-    plan = read_dtek_plan(path, group, now)
+    plan = read_dtek_plan(path, group, now, max_age_s=MAX_KEPT_FORECAST_AGE)
     lines = []
     if result is not None:
         lines.append(f"⚠️ YASNO · {emergency_text(language)}")
     if plan is not None:
+        if now.timestamp() - plan.retrieved_at > MAX_CAPTURE_AGE_S:
+            checked = datetime.fromtimestamp(plan.retrieved_at, KYIV)
+            lines.append(f"⚠️ {words[6]} {checked:%d.%m %H:%M}")
         source = "ДТЕК Київ · outage-data-ua"
         lines.append(forecast_section(group, plan.bars, language, source))
     elif result is not None:

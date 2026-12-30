@@ -180,25 +180,39 @@ def stored_plan(path: str) -> dict | None:
     return plan if isinstance(plan, dict) else None
 
 
+def checked_at(plan: dict, day: str) -> str | None:
+    """Return when the slots of a day were last seen at the source.
+
+    `kept` lists the days that the last answer did not have.
+    """
+
+    return plan.get("kept", {}).get(day, plan.get("retrieved_at"))
+
+
 def read_dtek_plan(
-    path: str, group: str, now: datetime, days_ahead: int = 0
+    path: str,
+    group: str,
+    now: datetime,
+    days_ahead: int = 0,
+    max_age_s: float = MAX_CAPTURE_AGE_S,
 ) -> DtekPlan | None:
     """Return the DTEK slots of a day if they were checked recently.
 
-    The day is today, or the given number of days later.
+    The day is today, or the given number of days later. `max_age_s` is
+    larger only where an old plan is shown together with a mark.
     """
 
     plan = stored_plan(path)
     if plan is None or plan.get("group") != group:
         return None
-    try:
-        retrieved = parse_timestamp(plan.get("retrieved_at"))
-    except ValueError:
-        return None
-    if not 0 <= (now - retrieved).total_seconds() <= MAX_CAPTURE_AGE_S:
-        return None
     local = now.astimezone(KYIV) + timedelta(days=days_ahead)
     day = local.date().isoformat()
+    try:
+        retrieved = parse_timestamp(checked_at(plan, day))
+    except ValueError:
+        return None
+    if not 0 <= (now - retrieved).total_seconds() <= max_age_s:
+        return None
     days = plan.get("days")
     bars = days.get(day) if isinstance(days, dict) else None
     if not isinstance(bars, str) or not re.fullmatch("[OX?]{48}", bars):
@@ -206,16 +220,41 @@ def read_dtek_plan(
     return DtekPlan(group, day, bars, retrieved.timestamp())
 
 
+def missing_days(
+    plan: dict | None, group: str, fresh: dict[str, str], today: str
+) -> dict[str, str]:
+    """Return the saved days from today on that a new answer lacks."""
+
+    if plan is None or plan.get("group") != group:
+        return {}
+    days = plan.get("days")
+    if not isinstance(days, dict):
+        return {}
+    return {
+        day: bars
+        for day, bars in days.items()
+        if day >= today and day not in fresh
+    }
+
+
 def refresh_dtek_plan(path: str, group: str = "12.1") -> dict[str, str]:
-    """Download DTEK slots and save them next to the last YASNO answer."""
+    """Download DTEK slots and save them next to the last YASNO answer.
+
+    A day that disappeared from the source stays saved together with the
+    time when it was last seen there.
+    """
 
     data, captured = read_verified_cache(path)
     source, retrieved = fetch_kyiv_snapshot()
     days = plan_days(source, "kyiv", group)
+    previous = stored_plan(path)
+    today = retrieved.astimezone(KYIV).date().isoformat()
+    missing = missing_days(previous, group, days, today)
     plan = {
         "group": group,
         "retrieved_at": retrieved.isoformat(),
-        "days": days,
+        "days": {**missing, **days},
+        "kept": {day: checked_at(previous, day) for day in missing},
     }
     atomic_write(path, build_cache(data, captured, plan))
     return days

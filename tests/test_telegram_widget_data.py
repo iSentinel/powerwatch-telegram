@@ -171,7 +171,7 @@ class WidgetStateTests(unittest.TestCase):
             ("O" * 47, "2026-11-08", NOW - 30),
             ("#" + "O" * 47, "2026-11-08", NOW - 30),
             (good, "2026-11-07", NOW - 30),
-            (good, "2026-11-08", NOW - 7201),
+            (good, "2026-11-08", NOW - 48 * 3600 - 1),
         ]
         for bars, day, updated in invalid:
             with (
