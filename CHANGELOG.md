@@ -1,4 +1,4 @@
-## Unreleased
+## 0.5.38-hw - second schedule source and repeated connection notices
 
 - Repeat a notice about a lost or restored connection to Shelly when Telegram
   does not take it. The notice used to be lost. It now also survives a restart
