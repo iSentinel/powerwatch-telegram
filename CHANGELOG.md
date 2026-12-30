@@ -1,3 +1,9 @@
+## Unreleased
+
+- Take the DTEK schedule from SvitloPulse when the copy on GitHub does not
+  answer or has no hours for today. The number of your outage group is then
+  sent to that site. See `docs/OUTAGE_SCHEDULE_SOURCES.md`.
+
 ## 0.5.37-hw - schedule and emergency mark stay on the card
 
 - Keep the DTEK schedule of today on the card and in the text status when it

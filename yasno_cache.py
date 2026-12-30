@@ -13,6 +13,8 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+import outage_data_ua
+import svitlopulse
 from outage_data_ua import fetch_kyiv_snapshot, plan_days
 from yasno_schedule import (
     KYIV,
@@ -41,6 +43,7 @@ class DtekPlan:
     day: str
     bars: str
     retrieved_at: float
+    source: str = outage_data_ua.SOURCE_NAME
 
 
 def canonical_data(data: object, limit: int = MAX_BYTES) -> bytes:
@@ -189,6 +192,12 @@ def checked_at(plan: dict, day: str) -> str | None:
     return plan.get("kept", {}).get(day, plan.get("retrieved_at"))
 
 
+def source_of(plan: dict, day: str) -> str:
+    """Return the name of the site that gave the slots of a day."""
+
+    return plan.get("sources", {}).get(day, outage_data_ua.SOURCE_NAME)
+
+
 def read_dtek_plan(
     path: str,
     group: str,
@@ -217,7 +226,9 @@ def read_dtek_plan(
     bars = days.get(day) if isinstance(days, dict) else None
     if not isinstance(bars, str) or not re.fullmatch("[OX?]{48}", bars):
         return None
-    return DtekPlan(group, day, bars, retrieved.timestamp())
+    return DtekPlan(
+        group, day, bars, retrieved.timestamp(), source_of(plan, day)
+    )
 
 
 def missing_days(
@@ -237,27 +248,73 @@ def missing_days(
     }
 
 
+def main_source_days(group: str) -> dict[str, str]:
+    """Download the DTEK slots from the copy on GitHub."""
+
+    source, _ = fetch_kyiv_snapshot()
+    return plan_days(source, "kyiv", group)
+
+
+def backup_source_days(group: str) -> dict[str, str]:
+    """Download the DTEK slots from SvitloPulse."""
+
+    answer, received = svitlopulse.fetch_group(group)
+    return svitlopulse.group_days(answer, group, received)
+
+
+def download_days(group: str, today: str) -> tuple[dict, dict]:
+    """Return the slots of each day and the name of the site they are from.
+
+    The second site is asked only when the first one fails or has no slots
+    for today. The slots of the first site always win. When neither site
+    answers, the error of the last one is raised.
+    """
+
+    days, sources, error = {}, {}, None
+    for name, download in (
+        (outage_data_ua.SOURCE_NAME, main_source_days),
+        (svitlopulse.SOURCE_NAME, backup_source_days),
+    ):
+        try:
+            found = download(group)
+        except (ValueError, OSError, TypeError, KeyError) as exc:
+            error = exc
+            continue
+        for day in found.keys() - days.keys():
+            days[day], sources[day] = found[day], name
+        if today in days:
+            return days, sources
+    if not days and error is not None:
+        raise error
+    return days, sources
+
+
 def refresh_dtek_plan(path: str, group: str = "12.1") -> dict[str, str]:
     """Download DTEK slots and save them next to the last YASNO answer.
 
     A day that disappeared from the source stays saved together with the
-    time when it was last seen there.
+    time when it was last seen there. The names of the sites are returned
+    for each downloaded day.
     """
 
     data, captured = read_verified_cache(path)
-    source, retrieved = fetch_kyiv_snapshot()
-    days = plan_days(source, "kyiv", group)
-    previous = stored_plan(path)
+    retrieved = datetime.now(timezone.utc)
     today = retrieved.astimezone(KYIV).date().isoformat()
+    days, sources = download_days(group, today)
+    previous = stored_plan(path)
     missing = missing_days(previous, group, days, today)
     plan = {
         "group": group,
         "retrieved_at": retrieved.isoformat(),
         "days": {**missing, **days},
         "kept": {day: checked_at(previous, day) for day in missing},
+        "sources": {
+            **{day: source_of(previous, day) for day in missing},
+            **sources,
+        },
     }
     atomic_write(path, build_cache(data, captured, plan))
-    return days
+    return sources
 
 
 def reject_provider_regression(

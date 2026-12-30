@@ -89,8 +89,9 @@ def refresh_plan(path: str, group: str) -> str:
     """Save fresh DTEK slots; a failure keeps the previously saved ones."""
 
     with exclusive_lock(path):
-        days = refresh_dtek_plan(path, group)
-    return f"UPDATED DTEK plan days={','.join(sorted(days))} group={group}"
+        sources = refresh_dtek_plan(path, group)
+    days = ",".join(f"{day}:{sources[day]}" for day in sorted(sources))
+    return f"UPDATED DTEK plan days={days} group={group}"
 
 
 def run_once(path: str, group: str, interval_s: int) -> int:

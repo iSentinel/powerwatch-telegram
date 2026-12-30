@@ -117,7 +117,7 @@ def provider_section(
         if now.timestamp() - plan.retrieved_at > MAX_CAPTURE_AGE_S:
             checked = datetime.fromtimestamp(plan.retrieved_at, KYIV)
             lines.append(f"⚠️ {words[6]} {checked:%d.%m %H:%M}")
-        source = "ДТЕК Київ · outage-data-ua"
+        source = f"ДТЕК Київ · {plan.source}"
         lines.append(forecast_section(group, plan.bars, language, source))
     elif result is not None:
         lines.append(f"ℹ️ {words[5]}")

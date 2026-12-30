@@ -16,6 +16,7 @@ from yasno_schedule import NoRedirect
 KYIV = ZoneInfo("Europe/Kyiv")
 REGIONS = frozenset({"kyiv", "kyiv-region", "dnipro", "odesa"})
 MAX_BYTES = 512 * 1024
+SOURCE_NAME = "outage-data-ua"
 KYIV_MIRROR_URL = (
     "https://raw.githubusercontent.com/uapowerguardkit/outage-data-ua/"
     "main/data/kyiv.json"
