@@ -1,5 +1,11 @@
 ## Unreleased
 
+- Repeat a notice about a lost or restored connection to Shelly when Telegram
+  does not take it. The notice used to be lost. It now also survives a restart
+  and, when it is late, says when the event happened. See
+  `docs/CONNECTIVITY_SEMANTICS.md`.
+- A Telegram error during such a notice for phase L2 or L3 no longer stops
+  the bot.
 - Take the DTEK schedule from SvitloPulse when the copy on GitHub does not
   answer or has no hours for today. The number of your outage group is then
   sent to that site. See `docs/OUTAGE_SCHEDULE_SOURCES.md`.

@@ -28,6 +28,7 @@ from advanced_features import chart_png, export_csv, quality_stats
 from status_publisher import message_missing
 from storage import RECOVERY_ROTATION_PENDING_KEY
 from telegram_client import message_not_modified
+from telegram_i18n import duration_text
 from voltage_events import RECOVERY_STATUS_STABLE_KEY, voltage_level
 
 APP_PATH = Path(
@@ -2495,7 +2496,7 @@ class AdvancedFeatureTests(unittest.TestCase):
         expected = APP.tr(
             monitor.language,
             "power_recovered",
-            duration=APP.duration_text(354 * 60, monitor.language),
+            duration=duration_text(354 * 60, monitor.language),
         )
         with patch.object(APP.time, "time", return_value=1100.0):
             monitor.state.success(225.9, 50.0, 1.0)
@@ -2515,7 +2516,7 @@ class AdvancedFeatureTests(unittest.TestCase):
         expected = APP.tr(
             monitor.language,
             "power_recovered",
-            duration=APP.duration_text(354 * 60, monitor.language),
+            duration=duration_text(354 * 60, monitor.language),
         )
         with patch.object(APP.time, "time", return_value=2800.0):
             status = message_text.multiphase_status_text(monitor)

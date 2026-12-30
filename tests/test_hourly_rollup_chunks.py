@@ -191,6 +191,7 @@ class PeriodicErrorTextTests(unittest.TestCase):
             config(database_path=Path(scope.name) / "qa.sqlite3")
         )
         for job in (
+            "maybe_send_connection_notices",
             "maybe_daily_summary",
             "maybe_weekly_private_reports",
             "maybe_cleanup_status",

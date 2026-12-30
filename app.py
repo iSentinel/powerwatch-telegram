@@ -17,6 +17,7 @@ import requests
 from loguru import logger
 
 from app_config import METER_MODELS, METER_RPC, VERSION, Config, load_config
+from connection_notice import ConnectionNotice
 from health_server import start_health_server
 from outage_notice import OutageNotice
 from reports import Reports
@@ -37,7 +38,7 @@ from status_timing import NEVER, PhaseStatus
 from storage import GRAPHIC_PUBLISH_PENDING_KEY, Storage
 from telegram_client import Telegram
 from telegram_commands import TelegramCommands
-from telegram_i18n import duration_text, tr
+from telegram_i18n import tr
 from voltage_events import VoltageEvents
 from writer_fence import WriterFenceError, writer_lease
 
@@ -117,6 +118,7 @@ class Monitor(
     StatusPublisher,
     VoltageEvents,
     OutageNotice,
+    ConnectionNotice,
     ScheduleHistory,
 ):
     """Coordinate polling, persistence, and Telegram."""
@@ -208,6 +210,7 @@ class Monitor(
         self.last_db_maintenance = 0.0
         self.next_status_cleanup = 0.0
         self.next_outage_check = 0.0
+        self.next_connection_notice = 0.0
         self.next_emergency_check = 0.0
         self.next_schedule_save = 0.0
         self.last_db_maintenance_attempt = -300.0
@@ -356,7 +359,7 @@ class Monitor(
             self.clear_voltage_event(phase)
             started = float(snap["offline_since"] or time.time())
             if self.storage.begin_outage(started, phase):
-                self.maybe_phase_outage(phase)
+                self.report_connection_lost(phase, started)
         logger.debug("{} poll unavailable: {}", phase, reason)
         return False
 
@@ -366,31 +369,6 @@ class Monitor(
         for phase in ("L2", "L3"):
             if self.phase_configured(phase):
                 self.poll_secondary_phase(phase)
-
-    def maybe_phase_outage(self, phase: str) -> None:
-        """Notify about one optional-phase outage transition."""
-
-        if not self.availability_alerts_enabled or not self.telegram.enabled:
-            return
-        self.telegram.send(
-            tr(self.language, "phase_sensor_offline", phase=phase),
-            chat_id=self.telegram.status_chat_id,
-        )
-
-    def maybe_phase_recovery(self, phase: str, duration: float) -> None:
-        """Notify when an optional phase sensor recovers."""
-
-        if not self.availability_alerts_enabled or not self.telegram.enabled:
-            return
-        self.telegram.send(
-            tr(
-                self.language,
-                "phase_sensor_recovered",
-                phase=phase,
-                duration=duration_text(duration, self.language),
-            ),
-            chat_id=self.telegram.status_chat_id,
-        )
 
     def initialize(self) -> None:
         """Initialize storage and start health service."""
@@ -458,7 +436,7 @@ class Monitor(
             self.clear_voltage_event()
             started = float(snap["offline_since"] or time.time())
             if self.storage.begin_outage(started):
-                self.maybe_availability_alert("offline")
+                self.report_connection_lost("L1", started)
 
     def accept_phase_sample(
         self,
@@ -486,6 +464,7 @@ class Monitor(
             if changed and state.snapshot()["connectivity"] == "online":
                 duration = self.storage.end_outage(now, phase)
                 if duration is not None:
+                    self.report_connection_back(phase, now, duration)
                     self.rotate_status_after_recovery(duration)
             self.maybe_low_voltage_alert(voltage, frequency)
             self.maybe_alert(voltage, frequency)
@@ -493,7 +472,7 @@ class Monitor(
         if changed and state.snapshot()["connectivity"] == "online":
             duration = self.storage.end_outage(now, phase)
             if duration is not None:
-                self.maybe_phase_recovery(phase, duration)
+                self.report_connection_back(phase, now, duration)
         self.maybe_secondary_alerts(phase, voltage, frequency)
 
     def record_phase_missing(
@@ -653,26 +632,6 @@ class Monitor(
         if deleted:
             logger.info("Pruned {} old measurements", deleted)
 
-    def maybe_availability_alert(
-        self, state: str, duration: float | None = None
-    ) -> None:
-        """Send one optional alert for an availability transition."""
-
-        if not self.availability_alerts_enabled or not self.telegram.enabled:
-            return
-        if state == "offline":
-            text = tr(self.language, "availability_offline")
-        else:
-            text = tr(
-                self.language,
-                "availability_recovered",
-                duration=duration_text(duration, self.language),
-            )
-        try:
-            self.telegram.send(text, chat_id=self.telegram.status_chat_id)
-        except Exception as exc:
-            logger.warning("Telegram availability alert failed: {}", exc)
-
     def maintenance_active(self) -> bool:
         """Return whether alert delivery is temporarily suppressed."""
 
@@ -716,6 +675,7 @@ class Monitor(
         """Run independent jobs despite one Telegram or SQLite failure."""
 
         jobs = (
+            ("connection_notice", self.maybe_send_connection_notices),
             ("outage_notice", self.maybe_outage_notice),
             ("emergency_status", self.maybe_republish_for_emergency),
             ("schedule_history", self.maybe_save_schedule),

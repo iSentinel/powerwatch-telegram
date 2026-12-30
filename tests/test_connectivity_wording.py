@@ -209,7 +209,7 @@ class ConnectivityWordingTests(unittest.TestCase):
                 side_effect=RuntimeError("ReadTimeout")
             )
             monitor.telegram.edit = Mock()
-            monitor.maybe_availability_alert("offline")
+            monitor.report_connection_lost("L1", APP.time.time())
             monitor.update_status()
             monitor.telegram.send.assert_called_once()
             monitor.telegram.edit.assert_called_once()

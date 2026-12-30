@@ -22,13 +22,31 @@ requires QA and operator acceptance.
 
 ## Telegram transport uncertainty
 
-When Telegram times out while sending an availability notification,
-the server may have accepted the message even when its response was
-lost. This is **indeterminate delivery**, not proof of rejection or
-proof of delivery. The existing monitor does not automatically replay
-that independent alert on every offline poll, avoiding an unbounded
-duplicate-send loop. The editable stable status is a separate path
-and can resume once transport is available.
+The bot saves every notice about a lost or restored connection in its
+database before it sends it. If the notice does not get through, the bot
+tries again, also after a restart:
+
+- **Telegram does not answer.** Before each attempt the bot checks that
+  Telegram is there. If it is not, nothing is sent and the bot checks again
+  every minute.
+- **Telegram refuses the message**, for example because the bot has no
+  right to write to the channel. Nothing was posted. The bot tries again
+  every ten minutes.
+- **The answer is lost.** The message may already be in the channel. The bot
+  sends it at most three times in total, so in rare cases the same short
+  notice appears two or three times.
+
+A notice that is more than five minutes late says when the event happened.
+A notice older than 24 hours is thrown away, and so is a notice that waits
+while the notices are turned off in `/settings`.
+
+Only the newest notice of each phase waits. If the connection comes back
+before the bot could report its loss, the channel gets one message about
+the return. After a reported loss of L1, the return is announced by the new
+status post, as before.
+
+The status post works separately. The bot does not repeat a new status post
+after a lost answer, because a second one would stay in the channel.
 
 Offline tests use injected ReadTimeout/ConnectionError failures,
 no real network and no subscriber messages. A human recipient check
