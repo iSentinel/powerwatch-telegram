@@ -187,7 +187,7 @@ def forecast_lines(
     if data.get("src") == "yasno":
         lines.append(f"{words[14]}: YASNO · DTEK Kyiv")
     else:
-        lines.append(f"{words[10]}: outage-data-ua")
+        lines.append(f"{words[10]}: outage-data-ua / SvitloPulse")
     lines.append(words[11] + " (Shelly).")
     return lines
 

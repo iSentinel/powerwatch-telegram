@@ -213,6 +213,9 @@ class RefreshAndHandoffTests(unittest.TestCase):
         with (
             patch("yasno_cache.fetch_live", side_effect=yasno),
             patch("yasno_cache.fetch_kyiv_snapshot", side_effect=dtek),
+            patch(
+                "svitlopulse.fetch_group", side_effect=OSError("site is down")
+            ),
             contextlib.redirect_stdout(io.StringIO()),
             contextlib.redirect_stderr(io.StringIO()),
         ):
@@ -241,13 +244,17 @@ class RefreshAndHandoffTests(unittest.TestCase):
 
     def refresh(self, path: Path, days: dict, checked: datetime) -> dict:
         """Save an answer of the mirror and return the saved record."""
+        today = checked.date().isoformat()
+        sources = dict.fromkeys(days, "outage-data-ua")
         with (
+            patch("yasno_cache.datetime", wraps=datetime) as clock,
             patch(
-                "yasno_cache.fetch_kyiv_snapshot", return_value=({}, checked)
-            ),
-            patch("yasno_cache.plan_days", return_value=days),
+                "yasno_cache.download_days", return_value=(days, sources)
+            ) as download,
         ):
+            clock.now.return_value = checked
             refresh_dtek_plan(str(path), "12.1")
+        download.assert_called_once_with("12.1", today)
         return stored_plan(str(path))
 
     def test_answer_without_today_keeps_the_known_hours(self):
@@ -271,6 +278,19 @@ class RefreshAndHandoffTests(unittest.TestCase):
             self.assertEqual(
                 (saved["days"], saved["kept"]), ({today: fresh}, {})
             )
+
+    def test_text_names_the_backup_site(self):
+        """The reader sees which site the hours came from."""
+        now = datetime.now(KYIV)
+        day = now.date().isoformat()
+        with tempfile.TemporaryDirectory() as directory:
+            source, _, _ = fixture(directory, age_s=7300)
+            found = ({day: BARS}, {day: "SvitloPulse"})
+            with patch("yasno_cache.download_days", return_value=found):
+                message = REFRESH.refresh_plan(str(source), "12.1")
+            text = append_yasno_forecast("BASE", str(source), "12.1", "uk")
+        self.assertIn(f"{day}:SvitloPulse", message)
+        self.assertIn("ДТЕК Київ · SvitloPulse", text)
 
     def test_handoff_passes_plan_when_yasno_answer_is_old(self):
         """The bot receives the DTEK plan during a long YASNO failure."""

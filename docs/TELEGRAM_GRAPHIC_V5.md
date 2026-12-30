@@ -47,8 +47,9 @@ quiet colors of the past, because the schedule may not apply.
 
 ### Old schedule
 
-The hours of DTEK come from an unofficial copy on GitHub. When the bot
-cannot check them for more than two hours, or the copy no longer has the
+The hours of DTEK come from two independent sites, see
+[Where the hours come from](OUTAGE_SCHEDULE_SOURCES.md). When the bot
+cannot check them for more than two hours, or the sites no longer have the
 hours of today, the card keeps the last known schedule of the same day. The
 line below it turns amber and says when the schedule was last checked, for
 example `Old schedule · checked 30.12 09:15`. The text status says the same.
