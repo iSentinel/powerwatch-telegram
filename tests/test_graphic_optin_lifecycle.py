@@ -31,6 +31,7 @@ METHODS = (
     "graphic_channel_opted_in",
     "send_graphic_candidate",
     "publish_graphic_status",
+    "ready_for_new_post",
     "_publish_graphic_status_locked",
     "note_failed_graphic_publish",
     "update_graphic_status",

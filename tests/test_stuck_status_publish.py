@@ -26,6 +26,8 @@ METHODS = (
     "status_message_key",
     "legacy_confirmation_pending",
     "new_post_must_wait",
+    "ready_for_new_post",
+    "send_confirmed_text_post",
     "status_media_kind",
     "send_graphic_candidate",
     "publish_graphic_status",
@@ -166,6 +168,35 @@ class StuckPublishTests(unittest.TestCase):
         self.assertEqual(self.storage.get_meta(PENDING), "-100123:new")
         self.assertFalse(self.monitor.publish_graphic_status("Grid"))
         self.monitor.telegram.send_status_photo.assert_called_once()
+
+    def test_new_post_waits_while_telegram_fails(self):
+        """Nothing is sent or marked until Telegram answers again."""
+
+        telegram = self.monitor.telegram
+        telegram.get_me.side_effect = [
+            RuntimeError("Telegram API error 502"),
+            {"id": 1},
+        ]
+        self.assertFalse(self.monitor.publish_graphic_status("Grid"))
+        telegram.send_status_photo.assert_not_called()
+        self.assertIsNone(self.storage.get_meta(PENDING))
+        self.assertTrue(self.monitor.publish_graphic_status("Grid"))
+        telegram.send_status_photo.assert_called_once()
+
+    def test_text_post_waits_while_telegram_fails(self):
+        """A text post follows the same rule and leaves no marker."""
+
+        telegram = self.monitor.telegram
+        telegram.send.return_value = 557
+        telegram.get_me.side_effect = [
+            RuntimeError("Telegram transport error: ReadTimeout"),
+            {"id": 1},
+        ]
+        args = ("Grid", "telegram_status_message_id", "-100123")
+        with self.assertRaises(RuntimeError):
+            self.monitor.send_confirmed_text_post(*args)
+        telegram.send.assert_not_called()
+        self.assertEqual(self.monitor.send_confirmed_text_post(*args), 557)
 
     def test_alert_once_after_wait(self):
         """Warn every administrator once, and again only for a new marker."""

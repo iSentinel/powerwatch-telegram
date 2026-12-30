@@ -1,5 +1,11 @@
 ## Unreleased
 
+- Keep the emergency mark on the card during long emergency shutdowns. The
+  bot used to drop the YASNO answer 36 hours after its last change, even
+  when YASNO still reported the shutdowns for today.
+- Check that Telegram answers before sending a new status post. If it does
+  not, the bot waits and sends nothing. This makes it less likely that a
+  post is left unconfirmed and new posts stop until `/status_reconcile`.
 - `signed-forward-cutover.py` now updates a bot that has the optional start
   guard `10-update-guard.conf`. Until now it refused every addition to the
   service. A changed guard and any other addition are still refused. See

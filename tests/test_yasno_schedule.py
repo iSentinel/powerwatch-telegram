@@ -200,6 +200,36 @@ class YasnoAdapterTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "publication"):
             Y.parse_schedule(data, "12.1", NOW, FETCHED)
 
+    def test_long_emergency_for_today_is_accepted(self):
+        """YASNO keeps the old time while the same emergency goes on."""
+
+        data = response()
+        record = data["12.1"]
+        record["updatedOn"] = (NOW - timedelta(hours=50)).isoformat()
+        for day in ("today", "tomorrow"):
+            record[day].update(status="EmergencyShutdowns", slots=[])
+        state = Y.parse_provider_state(data, "12.1", NOW, FETCHED)
+        self.assertIsInstance(state, Y.YasnoEmergency)
+
+        record["updatedOn"] = (NOW + timedelta(hours=1)).isoformat()
+        with self.assertRaisesRegex(ValueError, "publication"):
+            Y.parse_provider_state(data, "12.1", NOW, FETCHED)
+
+    def test_old_emergency_for_another_day_is_rejected(self):
+        """An old notice that does not name today stays outdated."""
+
+        data = response()
+        record = data["12.1"]
+        record["updatedOn"] = (NOW - timedelta(hours=50)).isoformat()
+        for day, shift in (("today", -2), ("tomorrow", -1)):
+            date = datetime.fromisoformat(record[day]["date"])
+            moved = (date + timedelta(days=shift)).isoformat()
+            record[day].update(
+                status="EmergencyShutdowns", slots=[], date=moved
+            )
+        with self.assertRaisesRegex(ValueError, "publication"):
+            Y.parse_provider_state(data, "12.1", NOW, FETCHED)
+
     def test_wrong_calendar_day_or_missing_offset(self):
         """Never present yesterday or naive time as today's plan."""
 

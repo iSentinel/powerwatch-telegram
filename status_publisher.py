@@ -443,6 +443,23 @@ class StatusPublisher:
             and self.storage.get_meta(RECOVERY_ROTATION_PENDING_KEY)
         )
 
+    def ready_for_new_post(self, pending_key: str) -> bool:
+        """Check that no post is unconfirmed and Telegram answers right now.
+
+        A new post sent while Telegram fails may or may not appear in the
+        channel. The bot then stops posting until an administrator checks
+        it, so it is better to wait and try again later.
+        """
+
+        if self.storage.get_meta(pending_key) is not None:
+            return False
+        try:
+            self.telegram.get_me()
+        except RuntimeError as exc:
+            logger.warning("New status post waits for Telegram: {}", exc)
+            return False
+        return True
+
     def _publish_graphic_status_locked(
         self,
         text: str,
@@ -459,7 +476,7 @@ class StatusPublisher:
         key = self.status_message_key()
         old_id = self.storage.get_meta(key)
         pending_key = "telegram_graphic_publish_pending"
-        if self.storage.get_meta(pending_key) is not None:
+        if not self.ready_for_new_post(pending_key):
             return False
         if old_id and self.status_media_kind() not in {"photo", "text"}:
             return False
@@ -601,6 +618,8 @@ class StatusPublisher:
     ) -> int:
         """Reserve an intent before sending; leave it on uncertain result."""
 
+        # An error here stops the post before anything is sent or reserved.
+        self.telegram.get_me()
         token = self.storage.reserve_text_post()
         if token is None:
             raise RuntimeError("Telegram text send requires reconciliation")

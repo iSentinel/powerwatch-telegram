@@ -154,6 +154,15 @@ def current_day_bars(record: dict, now: datetime) -> str:
     return bars
 
 
+def emergency_reported_today(record: dict, now: datetime) -> bool:
+    """Return whether the answer names emergency shutdowns for today."""
+
+    try:
+        return current_day_state(record, now) is None
+    except ValueError:
+        return False
+
+
 def validated_record(
     data: object, group: str, now: datetime, retrieved_at: datetime
 ) -> tuple[dict, datetime]:
@@ -172,7 +181,10 @@ def validated_record(
         raise ValueError("YASNO group structure invalid")
     published = parse_timestamp(record.get("updatedOn"))
     age = (now - published).total_seconds()
-    if not 0 <= age <= MAX_PUBLICATION_AGE_S:
+    # YASNO changes "updatedOn" only when the notice itself changes, so a long
+    # emergency gets an old time while YASNO still reports it for today.
+    outdated = age > MAX_PUBLICATION_AGE_S
+    if age < 0 or (outdated and not emergency_reported_today(record, now)):
         raise ValueError("YASNO publication timestamp stale or invalid")
     return record, published
 
