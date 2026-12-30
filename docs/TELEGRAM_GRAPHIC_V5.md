@@ -6,9 +6,10 @@ and voltage severity separately. Pro EM-50 shows `L`. Pro 3EM shows
 `L1/L2/L3` with an independent status for each phase. The active Telegram
 language and warning and critical thresholds apply to the card.
 
-Only a verified current YASNO forecast appears in the schedule. It does
-not determine the measured electrical state. A stale or unavailable
-reading shows a state label in place of a live voltage.
+The schedule shows the current YASNO forecast or the DTEK hours for today
+(see [Old schedule](#old-schedule)). It does not determine the measured
+electrical state. A stale or unavailable reading shows a state label in
+place of a live voltage.
 
 Before enabling channel graphics, validate the exact signed release,
 review the private preview and run the status migration and rollback
@@ -43,6 +44,17 @@ without telling red from green:
 The legend and the list of periods use small samples of the same tiles.
 While YASNO reports emergency shutdowns, the whole grid is drawn in the
 quiet colors of the past, because the schedule may not apply.
+
+### Old schedule
+
+The hours of DTEK come from an unofficial copy on GitHub. When the bot
+cannot check them for more than two hours, or the copy no longer has the
+hours of today, the card keeps the last known schedule of the same day. The
+line below it turns amber and says when the schedule was last checked, for
+example `Old schedule · checked 30.12 09:15`. The text status says the same.
+
+A schedule of another day is never shown. An old schedule sends no warnings
+before an outage and is not used in the weekly report.
 
 ### Elapsed half-hour marks
 

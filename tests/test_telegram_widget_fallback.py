@@ -242,20 +242,23 @@ class FallbackCaptionTests(unittest.TestCase):
         self.assertIn("Неофіційне", caption)
         self.assertIn("Немає зв'язку", caption)
 
-    def test_old_forecast_hidden_after_cache_ttl(self):
-        """Ignore a schedule if it was not refreshed for two hours."""
+    def test_old_forecast_is_hidden_or_marked(self):
+        """After two hours hide a YASNO plan and mark a DTEK plan as old."""
 
-        payload = widget_public_data(
-            {},
-            group="12.1",
-            bars="X" * 48,
-            day="2026-11-08",
-            forecast_updated=NOW - 10,
-            now=NOW,
-        )
-        caption = widget_fallback_text(payload, now=NOW + 7201)
-        self.assertNotIn("Прогноз", caption)
-        self.assertNotIn("00:00", caption)
+        for source, shown in (("yasno", False), ("community", True)):
+            with self.subTest(source=source):
+                payload = widget_public_data(
+                    {},
+                    group="12.1",
+                    bars="X" * 48,
+                    day="2026-11-08",
+                    forecast_updated=NOW - 10,
+                    forecast_source=source,
+                    now=NOW,
+                )
+                caption = widget_fallback_text(payload, now=NOW + 7201)
+                self.assertEqual("Прогноз" in caption, shown)
+                self.assertEqual("Дані застаріли" in caption, shown)
 
     def test_wrong_day_and_schema_hidden(self):
         """Reject source date mismatches and unknown state envelopes."""

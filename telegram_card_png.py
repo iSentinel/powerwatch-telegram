@@ -18,9 +18,10 @@ from telegram_smooth_bitmap import smooth_label
 from telegram_smooth_type import draw_voltage_type
 from telegram_uk_bitmap import UKRAINIAN_FONT
 from telegram_widget_data import (
-    MAX_FORECAST_AGE,
     MAX_SAMPLE_AGE,
     MIN_VISIBLE_VOLTAGE,
+    forecast_age_allowed,
+    forecast_is_old,
     numeric,
     valid_emergency_notice,
 )
@@ -148,7 +149,7 @@ def valid_forecast(state: dict, now: float) -> str:
     expires = numeric(state.get("e"), now + 0.01, now + 172800)
     if updated is None or expires is None:
         return ""
-    if not 0 <= now - updated <= MAX_FORECAST_AGE:
+    if not forecast_age_allowed(now - updated, state["src"]):
         return ""
     return bars
 
@@ -285,7 +286,7 @@ def half_hour_total(slots: int) -> str:
     return hours + " ГОД"
 
 
-def draw_forecast_legend(pixels: bytearray, state: dict) -> None:
+def draw_forecast_legend(pixels: bytearray, state: dict, now: float) -> None:
     """Explain the schedule colors and identify the source update clock."""
 
     for x, kind, name in (
@@ -296,8 +297,12 @@ def draw_forecast_legend(pixels: bytearray, state: dict) -> None:
         color = {"O": GREEN, "X": RED, "?": AMBER}[kind]
         rectangle(pixels, x, 564, x + 15, 578, color, 3)
         label(pixels, name, x + 24, 564, MUTED, 2)
-    updated = datetime.fromtimestamp(state["u"], KYIV).strftime("%H:%M")
-    label(pixels, "ПЕРЕВІРЕНО " + updated, 722, 564, MUTED, 2)
+    updated = datetime.fromtimestamp(state["u"], KYIV)
+    if forecast_is_old(state, now):
+        text = "ЗАСТАРІЛО " + updated.strftime("%d.%m %H:%M")
+        label(pixels, text, 660, 564, AMBER, 2)
+        return
+    label(pixels, f"ПЕРЕВІРЕНО {updated:%H:%M}", 722, 564, MUTED, 2)
 
 
 def draw_forecast_totals(pixels: bytearray, bars: str) -> None:
@@ -337,7 +342,7 @@ def draw_timeline(
     label(pixels, local_day, 516, 352, MUTED, 2)
     label(pixels, "ГРУПА " + str(state["g"]), 734, 347, BLUE, 3)
     draw_hour_tiles(pixels, bars, now)
-    draw_forecast_legend(pixels, state)
+    draw_forecast_legend(pixels, state, now)
     draw_schedule_rows(pixels, schedule_periods(bars))
     draw_forecast_totals(pixels, bars)
     if valid_emergency_notice(state, now):

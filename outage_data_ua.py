@@ -17,7 +17,7 @@ KYIV = ZoneInfo("Europe/Kyiv")
 REGIONS = frozenset({"kyiv", "kyiv-region", "dnipro", "odesa"})
 MAX_BYTES = 512 * 1024
 KYIV_MIRROR_URL = (
-    "https://raw.githubusercontent.com/Baskerville42/outage-data-ua/"
+    "https://raw.githubusercontent.com/uapowerguardkit/outage-data-ua/"
     "main/data/kyiv.json"
 )
 BAR_MARKS = {"on": "O", "off": "X", "possible": "?"}
@@ -224,7 +224,7 @@ def format_forecast(forecast: CommunityForecast, language: str = "uk") -> str:
     lines = [f"{title} · {forecast.day} · GPV{forecast.group}"]
     lines.extend(f"🪫 {definite}: {a}–{b}" for a, b in forecast.definite)
     lines.extend(f"⚠ {possible}: {a}–{b}" for a, b in forecast.possible)
-    lines.append("Source: Baskerville42/outage-data-ua (unofficial mirror)")
+    lines.append("Source: uapowerguardkit/outage-data-ua (unofficial mirror)")
     lines.append(
         "Forecast only. Actual mains state requires fresh Shelly data."
     )

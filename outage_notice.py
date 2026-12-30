@@ -20,7 +20,7 @@ from schedule_preview import (
 )
 from telegram_client import TelegramSendRefused
 from telegram_i18n import tr
-from yasno_schedule import KYIV
+from yasno_schedule import KYIV, MAX_CAPTURE_AGE_S
 
 # The schedule is read again after this many seconds. A message that
 # Telegram refused is also tried again after this time.
@@ -63,7 +63,8 @@ def next_outage(marks: str, now: datetime) -> PlannedOutage | None:
 def planned_marks(cfg: Config, now: datetime) -> tuple[str, bool]:
     """Return the marks of today and, when published, of tomorrow.
 
-    The marks are empty without a fresh schedule. The second value tells
+    The marks are empty without a fresh schedule: an old one is only shown
+    on the card, no warnings are sent by it. The second value tells
     whether the supplier reports emergency shutdowns, during which the
     schedule may not apply.
     """
@@ -71,6 +72,8 @@ def planned_marks(cfg: Config, now: datetime) -> tuple[str, bool]:
     forecast = cached_yasno_preview_args(cfg, now.timestamp()) or {}
     emergency = "forecast_notice" in forecast
     if "bars" not in forecast:
+        return "", emergency
+    if now.timestamp() - forecast["forecast_updated"] > MAX_CAPTURE_AGE_S:
         return "", emergency
     source = forecast["forecast_source"]
     marks = forecast["bars"] + cached_tomorrow_bars(cfg, source, now)

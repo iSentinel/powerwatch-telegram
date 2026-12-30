@@ -20,7 +20,8 @@ apply.
 
 The bot stays silent:
 
-- when the saved schedule is older than two hours;
+- when the saved schedule was last checked more than two hours ago, even
+  if the card still shows it as old;
 - when the meter does not answer, because the power may already be off;
 - for possible outages, only planned ones are announced.
 

@@ -1,5 +1,12 @@
 ## Unreleased
 
+- Keep the DTEK schedule of today on the card and in the text status when it
+  cannot be checked for more than two hours, or when the source removes its
+  hours. The bot used to hide it. It is now marked as old, with the time of
+  the last check, and sends no outage warnings. See
+  `docs/TELEGRAM_GRAPHIC_V5.md`.
+- Download the DTEK schedule from the new address of the project
+  `uapowerguardkit/outage-data-ua`.
 - Keep the emergency mark on the card during long emergency shutdowns. The
   bot used to drop the YASNO answer 36 hours after its last change, even
   when YASNO still reported the shutdowns for today.

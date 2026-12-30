@@ -25,7 +25,7 @@ not supported under the documented protocol. A channel can receive forwards.
 Check Telegram client rollout and Bot API availability before any live test.
 
 ## Source boundaries
-- Local cached JSON: Baskerville42/outage-data-ua (community mirror, not DTEK).
+- Local cached JSON: uapowerguardkit/outage-data-ua (community mirror, not DTEK).
 - Time zone: Europe/Kyiv, exactly today's data, max 2-hour snapshot age.
 - Fail closed on errors, schema mismatches, unknown half-hour states or group.
 - Run the adapter without a network call:
