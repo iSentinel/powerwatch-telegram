@@ -1,4 +1,4 @@
-## Unreleased
+## 0.5.37-hw - schedule and emergency mark stay on the card
 
 - Keep the DTEK schedule of today on the card and in the text status when it
   cannot be checked for more than two hours, or when the source removes its
