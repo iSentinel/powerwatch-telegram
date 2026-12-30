@@ -167,6 +167,9 @@ _TEXT = {
         "only_admin": "Только администратор",
         "saved": "Сохранено",
         "settings_error": "Ошибка настройки",
+        "connection_notice_late": (
+            "🕒 Сообщение задержалось. Время события: {stamp}"
+        ),
         "phase_sensor_offline": "⚠️ {phase}: датчик недоступен",
         "phase_sensor_recovered": (
             "✅ {phase}: связь с датчиком восстановлена\n⏱ {duration}"
@@ -554,6 +557,9 @@ _TEXT = {
         "quality_above": "Вище {voltage:g} В: {value}",
         "quality_bad": "Поза нормою: {value:.2f}%",
         "audit_title": "🧾 Останні зміни налаштувань",
+        "connection_notice_late": (
+            "🕒 Повідомлення затрималося. Час події: {stamp}"
+        ),
         "phase_sensor_offline": "⚠️ {phase}: датчик недоступний",
         "phase_sensor_recovered": (
             "✅ {phase}: зв'язок із датчиком відновлено · {duration}"
@@ -889,6 +895,9 @@ _TEXT = {
         "quality_above": "Above {voltage:g} V: {value}",
         "quality_bad": "Outside normal range: {value:.2f}%",
         "audit_title": "🧾 Recent settings changes",
+        "connection_notice_late": (
+            "🕒 This message is late. Time of the event: {stamp}"
+        ),
         "phase_sensor_offline": "⚠️ {phase}: sensor unavailable",
         "phase_sensor_recovered": (
             "✅ {phase}: sensor connection restored · {duration}"

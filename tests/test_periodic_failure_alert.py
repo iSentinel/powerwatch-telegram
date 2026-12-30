@@ -14,6 +14,7 @@ import health_server
 from telegram_i18n import LANGUAGES
 
 JOBS = (
+    "maybe_send_connection_notices",
     "maybe_outage_notice",
     "maybe_republish_for_emergency",
     "maybe_save_schedule",

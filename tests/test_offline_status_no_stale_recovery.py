@@ -10,6 +10,7 @@ from unittest.mock import Mock, patch
 from test_app import APP, config
 
 import message_text
+from telegram_i18n import duration_text
 
 
 class OfflineRecoveryDisplayTests(unittest.TestCase):
@@ -56,7 +57,7 @@ class OfflineRecoveryDisplayTests(unittest.TestCase):
                     APP.tr(
                         language,
                         "power_recovered",
-                        duration=APP.duration_text(60, language),
+                        duration=duration_text(60, language),
                     ),
                     status,
                 )
