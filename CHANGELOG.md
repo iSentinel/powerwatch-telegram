@@ -1,4 +1,4 @@
-## Unreleased
+## 0.5.39-hw - local web page with a chart, meter and disk warnings
 
 - The local web page `/dashboard` now speaks the language of the bot and shows
   a chart of the last 24 hours, the voltage by hour and the latest connection
