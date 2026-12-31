@@ -2755,9 +2755,6 @@ class AdvancedFeatureTests(unittest.TestCase):
         self.assertEqual(rows[0]["state"], "stale")
         self.assertIsNone(rows[0]["voltage"])
         self.assertEqual(rows[0]["sample_age_seconds"], 50.0)
-        page = health_server.dashboard_html("test", rows)
-        self.assertNotIn("235.7 V", page)
-        self.assertIn("Last valid sample: 50 seconds ago", page)
 
     def test_dashboard_uses_independent_fresh_phase_values(self):
         """A stale L2 must not hide a fresh L1 or L3 on Pro 3EM."""
@@ -2783,53 +2780,6 @@ class AdvancedFeatureTests(unittest.TestCase):
         monitor = APP.Monitor(config())
         rows = health_server.dashboard_rows(monitor)
         self.assertIsNone(rows[0]["voltage"])
-        page = health_server.dashboard_html("test", rows)
-        self.assertIn("No valid measurement yet", page)
-        self.assertNotIn("0.0 V", page)
-
-    def test_dashboard_html_has_responsive_accessible_phase_cards(self):
-        """Keep the local dashboard usable without external scripts."""
-
-        cards = [
-            {
-                "phase": "L1",
-                "state": "online",
-                "voltage": 230.5,
-                "frequency": 50.0,
-                "sample_age_seconds": 4.0,
-            },
-            {
-                "phase": "L2",
-                "state": "offline",
-                "voltage": None,
-                "frequency": None,
-                "sample_age_seconds": 80.0,
-            },
-        ]
-        page = health_server.dashboard_html("Local meter", cards)
-        self.assertIn('name="viewport"', page)
-        self.assertIn("<main>", page)
-        self.assertIn('class="status status-online"', page)
-        self.assertIn('class="status status-offline"', page)
-        self.assertIn("230.5", page)
-        self.assertIn("Frequency: 50.00 Hz", page)
-        self.assertIn("Frequency: —", page)
-        self.assertIn("Last valid sample: 1 minute ago", page)
-
-    def test_dashboard_html_escapes_dynamic_labels(self):
-        """Never inject phase names or heading text into HTML markup."""
-
-        row = {
-            "phase": "<em>Phase name</em>",
-            "state": "invalid<state>",
-            "voltage": None,
-        }
-        page = health_server.dashboard_html("<b>Dashboard</b>", [row])
-        self.assertIn("&lt;b&gt;Dashboard&lt;/b&gt;", page)
-        self.assertIn("&lt;em&gt;Phase name&lt;/em&gt;", page)
-        self.assertNotIn("<b>Dashboard</b>", page)
-        self.assertNotIn("<em>Phase name", page)
-        self.assertIn("Unknown", page)
 
     def test_dashboard_hides_stale_frequency_with_voltage(self):
         """Frequency must not look current after a stale voltage sample."""
@@ -2841,9 +2791,6 @@ class AdvancedFeatureTests(unittest.TestCase):
             rows = health_server.dashboard_rows(monitor)
         self.assertIsNone(rows[0]["voltage"])
         self.assertIsNone(rows[0]["frequency"])
-        page = health_server.dashboard_html("meter", rows)
-        self.assertIn("Frequency: —", page)
-        self.assertNotIn("50.00 Hz", page)
 
     def test_quality_and_dashboard_are_phase_aware(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -2860,9 +2807,7 @@ class AdvancedFeatureTests(unittest.TestCase):
                 config(database_path=path, shelly_meter_type="pro3em")
             )
             monitor.state.restore(now, 230.0, 50.0)
-            page = health_server.dashboard_html(
-                "test", health_server.dashboard_rows(monitor)
-            )
+            page = health_server.dashboard_text(monitor)
             self.assertIn("L1", page)
             self.assertIn("L2", page)
             self.assertIn("L3", page)

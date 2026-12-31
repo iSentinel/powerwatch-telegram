@@ -205,6 +205,39 @@ _TEXT = {
             "⚠️ Фоновая задача «{job}» несколько раз подряд завершилась "
             "ошибкой.\nОшибка: {error}\nПодробности в журнале бота."
         ),
+        "web_title": "Напряжение дома",
+        "web_updated": (
+            "Обновлено {stamp}. Страница обновляется сама раз в минуту."
+        ),
+        "web_online": "На связи",
+        "web_recovering": "Связь восстанавливается",
+        "web_offline": "Нет связи с Shelly",
+        "web_stale": "Нет свежих данных",
+        "web_starting": "Ещё не измерено",
+        "web_volt": "В",
+        "web_frequency": "{value} Гц",
+        "web_age": "Измерено {age} назад",
+        "web_never": "Измерений ещё не было",
+        "web_no_data": "За последние сутки измерений нет.",
+        "web_chart": "{phase}: напряжение за последние 24 часа",
+        "web_by_hour": "Напряжение по часам",
+        "web_time": "Час",
+        "web_lowest": "Мин.",
+        "web_average": "Сред.",
+        "web_highest": "Макс.",
+        "web_losses": "Последние потери связи",
+        "web_no_losses": "Потерь связи не было.",
+        "web_ongoing": "продолжается",
+        "web_legend": (
+            "График: линия показывает среднее за 10 минут, светлая полоса "
+            "от минимума до максимума. Пунктир отмечает границы "
+            "предупреждений, если они попали на график."
+        ),
+        "web_no_history": "Историю сейчас не удалось прочитать.",
+        "web_note": (
+            "Нет связи с Shelly не всегда означает отключение света: "
+            "причиной может быть роутер или сам счётчик."
+        ),
         "disk_space_low": (
             "⚠️ На диске с базой бота осталось {free} МБ. Если место "
             "закончится, бот остановится. Освободите место на сервере."
@@ -599,6 +632,39 @@ _TEXT = {
             "⚠️ Фонове завдання «{job}» кілька разів поспіль завершилося "
             "помилкою.\nПомилка: {error}\nПодробиці в журналі бота."
         ),
+        "web_title": "Напруга вдома",
+        "web_updated": (
+            "Оновлено {stamp}. Сторінка оновлюється сама раз на хвилину."
+        ),
+        "web_online": "На зв'язку",
+        "web_recovering": "Зв'язок відновлюється",
+        "web_offline": "Немає зв'язку із Shelly",
+        "web_stale": "Немає свіжих даних",
+        "web_starting": "Ще не виміряно",
+        "web_volt": "В",
+        "web_frequency": "{value} Гц",
+        "web_age": "Виміряно {age} тому",
+        "web_never": "Вимірювань ще не було",
+        "web_no_data": "За останню добу вимірювань немає.",
+        "web_chart": "{phase}: напруга за останні 24 години",
+        "web_by_hour": "Напруга по годинах",
+        "web_time": "Година",
+        "web_lowest": "Мін.",
+        "web_average": "Серед.",
+        "web_highest": "Макс.",
+        "web_losses": "Останні втрати зв'язку",
+        "web_no_losses": "Втрат зв'язку не було.",
+        "web_ongoing": "триває",
+        "web_legend": (
+            "Графік: лінія показує середнє за 10 хвилин, світла смуга від "
+            "мінімуму до максимуму. Пунктир позначає межі попереджень, "
+            "якщо вони потрапили на графік."
+        ),
+        "web_no_history": "Історію зараз не вдалося прочитати.",
+        "web_note": (
+            "Немає зв'язку із Shelly не завжди означає відключення "
+            "світла: причиною може бути роутер або сам лічильник."
+        ),
         "disk_space_low": (
             "⚠️ На диску з базою бота залишилося {free} МБ. Якщо місце "
             "закінчиться, бот зупиниться. Звільніть місце на сервері."
@@ -939,6 +1005,39 @@ _TEXT = {
         "periodic_failure_alert": (
             '⚠️ Background job "{job}" failed several times in a row.\n'
             "Error: {error}\nSee the bot log for details."
+        ),
+        "web_title": "Voltage at home",
+        "web_updated": (
+            "Updated {stamp}. The page refreshes itself once a minute."
+        ),
+        "web_online": "Connected",
+        "web_recovering": "Connection is coming back",
+        "web_offline": "Shelly does not answer",
+        "web_stale": "No fresh data",
+        "web_starting": "Not measured yet",
+        "web_volt": "V",
+        "web_frequency": "{value} Hz",
+        "web_age": "Measured {age} ago",
+        "web_never": "No measurements yet",
+        "web_no_data": "No measurements in the last day.",
+        "web_chart": "{phase}: voltage in the last 24 hours",
+        "web_by_hour": "Voltage by hour",
+        "web_time": "Hour",
+        "web_lowest": "Min",
+        "web_average": "Avg",
+        "web_highest": "Max",
+        "web_losses": "Latest connection losses",
+        "web_no_losses": "No connection losses.",
+        "web_ongoing": "ongoing",
+        "web_legend": (
+            "Chart: the line is the average of 10 minutes, the light band "
+            "goes from the lowest to the highest value. Dashes mark the "
+            "warning limits when they fit on the chart."
+        ),
+        "web_no_history": "The history cannot be read right now.",
+        "web_note": (
+            "If Shelly does not answer, the power is not always off: the "
+            "cause may be the router or the meter itself."
         ),
         "disk_space_low": (
             "⚠️ Only {free} MB are left on the disk with the bot database. "

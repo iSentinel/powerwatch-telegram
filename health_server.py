@@ -17,7 +17,7 @@ from contextlib import closing
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import TYPE_CHECKING
 
-from advanced_features import dashboard_html
+from dashboard_page import PageView, PhasePanel, dashboard_html, read_history
 from power_summary import SUMMARY_PATH, power_summary
 from storage import RECOVERY_ROTATION_PENDING_KEY
 
@@ -309,6 +309,34 @@ def dashboard_rows(monitor: Monitor) -> list[dict[str, object]]:
     return rows
 
 
+def dashboard_text(monitor: Monitor) -> str:
+    """Collect the data of the web page and return its HTML."""
+
+    now = time.time()
+    path = monitor.storage.path
+    panels = [
+        PhasePanel(
+            label=str(row["phase"]),
+            state=str(row["state"]),
+            voltage=row["voltage"],
+            frequency=row.get("frequency"),
+            age=row.get("sample_age_seconds"),
+            **read_history(path, phase, now),
+        )
+        for phase, row in zip(
+            monitor.active_phases(), dashboard_rows(monitor), strict=True
+        )
+    ]
+    view = PageView(
+        monitor.language,
+        monitor.cfg.timezone,
+        now,
+        monitor.warning_low,
+        monitor.warning_high,
+    )
+    return dashboard_html(view, panels)
+
+
 class HealthHandler(BaseHTTPRequestHandler):
     """Serve local read-only monitoring HTTP endpoints."""
 
@@ -320,10 +348,7 @@ class HealthHandler(BaseHTTPRequestHandler):
         if self.path == "/metrics":
             self.reply(200, metrics_text(self.monitor), "text/plain")
         elif self.path == "/dashboard":
-            page = dashboard_html(
-                f"Shelly Voltage · {self.monitor.phase_labels()}",
-                dashboard_rows(self.monitor),
-            )
+            page = dashboard_text(self.monitor)
             self.reply(200, page, "text/html; charset=utf-8")
         elif self.path in {"/", "/health", "/status.json"}:
             self.reply_json(200, service_snapshot(self.monitor))

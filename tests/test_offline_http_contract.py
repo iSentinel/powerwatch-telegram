@@ -81,8 +81,8 @@ class OfflineHTTPContractTests(unittest.TestCase):
         self.assertIn("shelly_frequency_hz NaN", metrics)
         code, html, _ = self.get("/dashboard")
         self.assertEqual(code, 200)
-        self.assertIn("offline", html.lower())
-        self.assertNotIn("221.9", html)
+        self.assertIn('class="state state-offline"', html)
+        self.assertIn('<p class="volts">— ', html)
 
     def test_recovery_requires_two_real_valid_samples(self) -> None:
         """First fresh reading is recovering; second confirms online."""
