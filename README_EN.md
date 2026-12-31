@@ -233,6 +233,8 @@ Dashboard:
 http://127.0.0.1:8080/dashboard
 ```
 
+The page shows the voltage now, a chart of the last 24 hours and the latest connection losses, see [the web page guide](docs/WEB_PAGE.md).
+
 The local dashboard follows the same rule: offline/starting phase cards show no current voltage; recovering/online cards show the newest valid sample.
 Telegram stable status also hides last-good V/Hz while the phase is offline; the diagnostic `/health` endpoint still retains the last valid sample together with explicit connectivity state.
 
@@ -309,7 +311,6 @@ The release image is multi-architecture (`linux/amd64`, `linux/arm64`) and is pu
 ## Roadmap
 
 - physical validation with **Shelly Pro 3EM-3CT63**;
-- richer three-phase dashboard and charts;
 - continued installer and upgrade-path hardening;
 - maintainability audit and modularization without changing monitor behavior.
 
