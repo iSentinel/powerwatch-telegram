@@ -50,7 +50,7 @@ The service is designed as a **monitor only**. It does not switch relays, change
 
 ## Project status
 
-- **Current release: `0.5.38-hw`** ([release notes](docs/release-notes-0.5.38-hw.md), [CHANGELOG](CHANGELOG.md)). Verify the signed assets at [GitHub Releases](https://github.com/iSentinel/powerwatch-telegram/releases).
+- **Current release: `0.5.39-hw`** ([release notes](docs/release-notes-0.5.39-hw.md), [CHANGELOG](CHANGELOG.md)). Verify the signed assets at [GitHub Releases](https://github.com/iSentinel/powerwatch-telegram/releases).
 - **Hardware-accepted live checkpoint: `0.5.6-hw`**. The last version whose real outage and recovery transitions were accepted on the physical Shelly Pro EM-50 (file `LIVE_VERSION`). A newer release may already run in production before it becomes the new checkpoint.
 - Mini App support is planned after HTTPS is available.
 - Native Shelly Pro 3EM / Pro 3EM-3CT63 support is software-tested; physical three-phase validation follows after device installation.
@@ -302,7 +302,7 @@ All user-facing scripts provide `-h` / `--help`.
 Release image:
 
 ```bash
-docker pull ghcr.io/isentinel/powerwatch-telegram:v0.5.38-hw
+docker pull ghcr.io/isentinel/powerwatch-telegram:v0.5.39-hw
 ```
 
 The release image is multi-architecture (`linux/amd64`, `linux/arm64`) and is published with SBOM/provenance metadata. Versioned GHCR images remain keylessly signed with Sigstore Cosign.
