@@ -21,6 +21,7 @@ JOBS = (
     "maybe_daily_summary",
     "maybe_weekly_private_reports",
     "maybe_database_maintenance",
+    "maybe_warn_disk_space",
     "maybe_cleanup_status",
     "maybe_alert_stuck_publish",
 )

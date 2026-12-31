@@ -18,6 +18,7 @@ from loguru import logger
 
 from app_config import METER_MODELS, METER_RPC, VERSION, Config, load_config
 from connection_notice import ConnectionNotice
+from disk_space import DiskSpace
 from health_server import start_health_server
 from outage_notice import OutageNotice
 from reports import Reports
@@ -120,6 +121,7 @@ class Monitor(
     OutageNotice,
     ConnectionNotice,
     ScheduleHistory,
+    DiskSpace,
 ):
     """Coordinate polling, persistence, and Telegram."""
 
@@ -151,6 +153,10 @@ class Monitor(
         )
         self.reading_ready = threading.Event()
         self.dropped_readings = 0
+        # When the reader thread last reported, and when to check it again.
+        self.last_answer_tick = time.monotonic()
+        self.next_silence_check = 0.0
+        self.next_disk_check = 0.0
         self.initialize_runtime_policy()
         self.initialize_runtime_counters()
 
@@ -515,6 +521,7 @@ class Monitor(
         # If the meter model is changed during the read, apply_reading
         # sees another client and drops this answer.
         client, three_phase = self.meter_setup()
+        started = time.monotonic()
         try:
             if three_phase:
                 values = client.read_phases()
@@ -522,7 +529,40 @@ class Monitor(
                 values = {"L1": client.read()}
         except Exception as exc:
             return MeterReading(time.time(), client, error=exc)
+        if time.monotonic() - started > self.read_limit():
+            # Nobody knows when such a late answer was measured.
+            return MeterReading(time.time(), client, error=TimeoutError())
         return MeterReading(time.time(), client, values)
+
+    def read_limit(self) -> float:
+        """Return how many seconds one whole read of the meter may take.
+
+        `SHELLY_TIMEOUT_SEC` limits only the wait for the next piece of an
+        answer. One read has up to four such waits: to connect and to get
+        the answer, and both once more when Shelly asks for the password.
+        """
+
+        return 4 * self.cfg.shelly_timeout
+
+    def check_reader_silence(self) -> None:
+        """Count failed reads while the reader thread itself hangs.
+
+        If an answer comes in tiny pieces, or the search for the address of
+        the meter hangs, the reader reports neither an answer nor an error.
+        Without this check the last state would stay "online" forever.
+        """
+
+        now = time.monotonic()
+        silent = now - self.last_answer_tick
+        if now < self.next_silence_check or (
+            silent <= self.cfg.poll_interval + self.read_limit()
+        ):
+            return
+        self.next_silence_check = now + self.cfg.poll_interval
+        logger.warning("The read of the meter hangs for {:.0f} s", silent)
+        self.apply_reading(
+            MeterReading(time.time(), self.shelly, error=TimeoutError())
+        )
 
     def apply_reading(self, reading: MeterReading) -> bool:
         """Store one meter answer and update states, outages and alerts.
@@ -608,6 +648,7 @@ class Monitor(
                 "Main loop is stuck, meter reading thrown away ({} so far)",
                 self.dropped_readings,
             )
+        self.last_answer_tick = time.monotonic()
         self.reading_ready.set()
 
     def process_readings(self) -> None:
@@ -652,6 +693,7 @@ class Monitor(
         """Run monitoring until SIGINT/SIGTERM."""
 
         self.initialize()
+        self.last_answer_tick = time.monotonic()
         workers = [(self.reader_loop, "meter-reader")]
         if self.telegram.enabled:
             workers.append((self.command_loop, "telegram-commands"))
@@ -663,6 +705,7 @@ class Monitor(
         while not STOP.is_set():
             self.last_loop_tick = time.monotonic()
             self.process_readings()
+            self.check_reader_silence()
             self.maybe_finalize_voltage_episode()
             self.maybe_rotate_stable_recovery_status()
             self.update_status()
@@ -682,6 +725,7 @@ class Monitor(
             ("daily_summary", self.maybe_daily_summary),
             ("weekly_private", self.maybe_weekly_private_reports),
             ("database", self.maybe_database_maintenance),
+            ("disk_space", self.maybe_warn_disk_space),
             ("status_cleanup", self.maybe_cleanup_status),
             ("stuck_publish", self.maybe_alert_stuck_publish),
         )

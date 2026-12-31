@@ -4,6 +4,12 @@
   each phase, for a status panel or a display. See `docs/POWER_SUMMARY.md`.
 - When the clock of the server is set back, a reading with a time in the
   future is no longer shown as current on the local pages of the bot.
+- The bot notices when a read of the meter hangs. If the answer of Shelly
+  came in tiny pieces, the bot could wait for it without end and keep showing
+  "online". Now this counts as a failed read, and an answer that took too long
+  is not used.
+- Administrators get a private message when less than 300 MB are free on the
+  disk with the database, at most once a day. On a full disk the bot stops.
 
 ## 0.5.38-hw - second schedule source and repeated connection notices
 
