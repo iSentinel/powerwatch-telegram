@@ -125,6 +125,9 @@ Prometheus NaN values remain unchanged. These fields are
 informational; they do not control electricity or send
 Telegram messages.
 
+For another device, such as a status panel, use the shorter answer
+described in [POWER_SUMMARY.md](POWER_SUMMARY.md).
+
 ## 4. If measurements are fresh but Telegram is stale
 
 In the private Telegram control chat, send `/status`. Compare that response

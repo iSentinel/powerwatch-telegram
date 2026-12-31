@@ -1,3 +1,8 @@
+## Unreleased
+
+- New read-only address `/api/v1/power/summary` with the current voltage of
+  each phase, for a status panel or a display. See `docs/POWER_SUMMARY.md`.
+
 ## 0.5.38-hw - second schedule source and repeated connection notices
 
 - Repeat a notice about a lost or restored connection to Shelly when Telegram
