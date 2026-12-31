@@ -8,6 +8,8 @@
   came in tiny pieces, the bot could wait for it without end and keep showing
   "online". Now this counts as a failed read, and an answer that took too long
   is not used.
+- Administrators get a private message when less than 300 MB are free on the
+  disk with the database, at most once a day. On a full disk the bot stops.
 
 ## 0.5.38-hw - second schedule source and repeated connection notices
 

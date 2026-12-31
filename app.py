@@ -18,6 +18,7 @@ from loguru import logger
 
 from app_config import METER_MODELS, METER_RPC, VERSION, Config, load_config
 from connection_notice import ConnectionNotice
+from disk_space import DiskSpace
 from health_server import start_health_server
 from outage_notice import OutageNotice
 from reports import Reports
@@ -120,6 +121,7 @@ class Monitor(
     OutageNotice,
     ConnectionNotice,
     ScheduleHistory,
+    DiskSpace,
 ):
     """Coordinate polling, persistence, and Telegram."""
 
@@ -154,6 +156,7 @@ class Monitor(
         # When the reader thread last reported, and when to check it again.
         self.last_answer_tick = time.monotonic()
         self.next_silence_check = 0.0
+        self.next_disk_check = 0.0
         self.initialize_runtime_policy()
         self.initialize_runtime_counters()
 
@@ -722,6 +725,7 @@ class Monitor(
             ("daily_summary", self.maybe_daily_summary),
             ("weekly_private", self.maybe_weekly_private_reports),
             ("database", self.maybe_database_maintenance),
+            ("disk_space", self.maybe_warn_disk_space),
             ("status_cleanup", self.maybe_cleanup_status),
             ("stuck_publish", self.maybe_alert_stuck_publish),
         )

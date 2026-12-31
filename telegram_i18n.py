@@ -205,6 +205,10 @@ _TEXT = {
             "⚠️ Фоновая задача «{job}» несколько раз подряд завершилась "
             "ошибкой.\nОшибка: {error}\nПодробности в журнале бота."
         ),
+        "disk_space_low": (
+            "⚠️ На диске с базой бота осталось {free} МБ. Если место "
+            "закончится, бот остановится. Освободите место на сервере."
+        ),
         "status_reconcile_done": (
             "✅ Отметка снята. Бот опубликует статус в следующем цикле."
         ),
@@ -595,6 +599,10 @@ _TEXT = {
             "⚠️ Фонове завдання «{job}» кілька разів поспіль завершилося "
             "помилкою.\nПомилка: {error}\nПодробиці в журналі бота."
         ),
+        "disk_space_low": (
+            "⚠️ На диску з базою бота залишилося {free} МБ. Якщо місце "
+            "закінчиться, бот зупиниться. Звільніть місце на сервері."
+        ),
         "status_reconcile_done": (
             "✅ Позначку знято. Бот опублікує статус у наступному циклі."
         ),
@@ -931,6 +939,11 @@ _TEXT = {
         "periodic_failure_alert": (
             '⚠️ Background job "{job}" failed several times in a row.\n'
             "Error: {error}\nSee the bot log for details."
+        ),
+        "disk_space_low": (
+            "⚠️ Only {free} MB are left on the disk with the bot database. "
+            "The bot stops when the disk is full. Free some space on the "
+            "server."
         ),
         "status_reconcile_done": (
             "✅ Marker cleared. The bot will publish the status next cycle."
