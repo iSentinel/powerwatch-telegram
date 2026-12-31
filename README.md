@@ -205,6 +205,7 @@ Troubleshooting: [Shelly online in the app, but offline in Telegram](docs/SHELLY
 - 🇷🇺 [Русская документация](README_RU.md)
 - 🇺🇦 [Українська документація](README_UA.md)
 - 🔐 [Telegram administrator guide](docs/TELEGRAM_ADMIN_GUIDE.md)
+- 📟 [Power summary for a status panel or a display](docs/POWER_SUMMARY.md)
 - 💾 [Read-only backup validation](docs/BACKUP_VALIDATION.md)
 - 🧪 [Offline backup restoration rehearsal (staged source)](docs/BACKUP_VALIDATION.md#offline-restoration-rehearsal-candidate-source-only)
 - 🛠️ [Scripts index: what each script does](scripts/README.md)

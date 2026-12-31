@@ -1,7 +1,8 @@
 """Answer the local web requests of the bot: state, metrics, dashboard.
 
 `start_health_server` listens on `HEALTH_HOST` and `HEALTH_PORT` and
-answers `/health`, `/ready`, `/status.json`, `/metrics` and `/dashboard`.
+answers `/health`, `/ready`, `/status.json`, `/metrics`, `/dashboard` and
+`/api/v1/power/summary`.
 The pages only show the state of the bot, they never change it.
 """
 
@@ -17,6 +18,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import TYPE_CHECKING
 
 from advanced_features import dashboard_html
+from power_summary import SUMMARY_PATH, power_summary
 from storage import RECOVERY_ROTATION_PENDING_KEY
 
 if TYPE_CHECKING:
@@ -251,15 +253,21 @@ def phase_service_snapshot(monitor: Monitor, phase: str) -> dict[str, object]:
     return phase_data
 
 
+def phase_snapshots(monitor: Monitor) -> dict[str, dict[str, object]]:
+    """Return the state of L1, L2 and L3, also when a phase is not set up."""
+
+    return {
+        phase: phase_service_snapshot(monitor, phase)
+        for phase in ("L1", "L2", "L3")
+    }
+
+
 def service_snapshot(monitor: Monitor) -> dict[str, object]:
     """Return liveness plus phase/watchdog state for HTTP diagnostics."""
 
     payload = monitor.state.snapshot()
     add_live_measurement_fields(payload, monitor.cfg.stale_after)
-    payload["phases"] = {
-        phase: phase_service_snapshot(monitor, phase)
-        for phase in ("L1", "L2", "L3")
-    }
+    payload["phases"] = phase_snapshots(monitor)
     payload["line_labels"] = monitor.phase_labels().split(", ")
     payload["watchdog"] = {
         "loop_age": time.monotonic() - monitor.last_loop_tick,
@@ -319,6 +327,9 @@ class HealthHandler(BaseHTTPRequestHandler):
             self.reply(200, page, "text/html; charset=utf-8")
         elif self.path in {"/", "/health", "/status.json"}:
             self.reply_json(200, service_snapshot(self.monitor))
+        elif self.path == SUMMARY_PATH:
+            snapshots = phase_snapshots(self.monitor)
+            self.reply_json(200, power_summary(snapshots, time.time()))
         elif self.path == "/ready":
             self.reply_json(*readiness(self.monitor))
         else:

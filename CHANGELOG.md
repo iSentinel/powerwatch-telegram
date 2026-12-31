@@ -1,3 +1,10 @@
+## Unreleased
+
+- New read-only address `/api/v1/power/summary` with the current voltage of
+  each phase, for a status panel or a display. See `docs/POWER_SUMMARY.md`.
+- When the clock of the server is set back, a reading with a time in the
+  future is no longer shown as current on the local pages of the bot.
+
 ## 0.5.38-hw - second schedule source and repeated connection notices
 
 - Repeat a notice about a lost or restored connection to Shelly when Telegram
